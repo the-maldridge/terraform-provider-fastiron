@@ -82,6 +82,37 @@ fixture with them first.
 - **Passwords** appear in running-config as `username NAME password 8 HASH`
   (`$1$` MD5-crypt). The cleartext never comes back.
 
+### Findings from the first recording (icx00, 2026-12-02)
+
+Confirmed: prompts (`SSH@icx00>`, `#`, `(config)#`, `(config-vlan-1)#`,
+`(config-if-e1000-1/1/1)#`; no trailing space), login lands at `>`,
+`enable` needs no password on this switch, `skip-page-display`,
+`configure terminal` / `end`, failure strings `Invalid input ->`,
+`Incomplete command.`, `Error -`.
+
+New facts that change the design:
+
+- **`show running-config` masks the user password**
+  (`username super password .....`). The hash in the supplied `icx00`
+  file came from somewhere else. `fastiron_user` cannot read its hash
+  back; find a command that shows it (`show configuration` is being
+  collected) or make the password write-only with no drift detection.
+- This is an L2 (`BASE_SOFT_PACKAGE`) image: `show ip route` does not
+  exist. Static routes and `ve` interfaces may be unavailable; keep them
+  out of scope until a router image is recorded.
+- The running config also carries `ip address ... dynamic`,
+  `ip dns ...`, and `default-gateway ... dynamic` inside the management
+  VLAN. These are DHCP-learned and must be ignored by the parsers, not
+  treated as config to manage.
+- VLAN 1 has no member lines in the config while `show vlan` lists its
+  untagged ports; ports that are tagged in other VLANs and untagged in
+  one (1/1/12 in VLANs 10, 15 and 30) appear in both lists.
+- Config output has many blank `!` runs and trailing spaces, and CRLF
+  line ends.
+
+Still unverified: `no vlan` confirmation, moving an untagged port
+between VLANs, the enable password prompt.
+
 ## 3. Repository layout
 
 Same as aoss with `aoss` renamed to `fastiron`:
