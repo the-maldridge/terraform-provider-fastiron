@@ -13,6 +13,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 	hostname := func(s string) error { _, err := ParseRunningConfigHostname(s); return err }
 	ifaces := func(s string) error { _, err := ParseRunningConfigInterfaces(s); return err }
 	snooping := func(s string) error { _, err := ParseRunningConfigDHCPSnooping(s); return err }
+	aaa := func(s string) error { _, err := ParseRunningConfigAAA(s); return err }
 
 	tests := map[string]struct {
 		parse func(string) error
@@ -25,6 +26,9 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		"vlan untagged":       {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
 		"interface header":    {ifaces, "interface ethernet 1/3\nend\n", "interface ethernet 1/3"},
 		"interface port-name": {ifaces, "interface ethernet 1/3/1\n port-name\nend\n", "port-name"},
+		"aaa login empty":     {aaa, "aaa authentication login default\nend\n", "aaa authentication login default"},
+		"aaa login cut":       {aaa, "aaa authentication login default loc\nend\n", "loc"},
+		"aaa web cut":         {aaa, "aaa authentication web-server default radius lo\nend\n", "radius lo"},
 		"dhcp snooping vlan":  {snooping, "ip dhcp snooping vlan\nend\n", "ip dhcp snooping vlan"},
 		"interface speed":     {ifaces, "interface ethernet 1/3/2\n speed-duplex\nend\n", "speed-duplex"},
 		"interface dhcp":      {ifaces, "interface ethernet 1/3/1\n dhcp snooping tr\nend\n", "dhcp snooping tr"},

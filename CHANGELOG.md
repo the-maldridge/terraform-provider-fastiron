@@ -9,6 +9,7 @@
 - `fastiron_management_vlan` resource: which VLAN carries `management-vlan`. The VLAN must exist. FastIron refuses a second management VLAN, so a change unmarks the old VLAN first; the switch's address moves with it, so change it over the console.
 - `fastiron_interface` resource: port name, enabled, forced speed (`speed`, such as `1000-full` for an SFP+ port at 1G) and DHCP snooping trust of one Ethernet port. Destroying it resets the port to its defaults.
 - `fastiron_dhcp_snooping` resource: the set of VLANs with DHCP snooping on.
+- `fastiron_aaa` resource: the login and web-server authentication method lists, login privilege mode, and `enable aaa console`.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.
 - Fix: changing `fastiron_hostname`'s `hostname` failed with "Provider produced inconsistent result after apply" (the id kept its old value in the plan).
 - Fix: a session kept open for reuse was abandoned when Terraform stopped the provider; on the serial console that left the console logged in. The provider now logs out on exit.

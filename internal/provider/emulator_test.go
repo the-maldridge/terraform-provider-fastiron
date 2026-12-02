@@ -84,6 +84,8 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return emuHostnameRe.ReplaceAllString(rc, ""), nil
 	case strings.HasPrefix(line, "ip dhcp snooping vlan "), strings.HasPrefix(line, "no ip dhcp snooping vlan "):
 		return emuDHCPSnooping(rc, line)
+	case strings.HasPrefix(line, "aaa "), strings.HasPrefix(line, "no aaa "), line == "enable aaa console", line == "no enable aaa console":
+		return emuAAA(rc, line), nil
 	case line == "exit":
 		e.ctx, e.iface = 0, ""
 		return rc, nil
@@ -410,4 +412,32 @@ func emuDHCPSnooping(rc, line string) (string, error) {
 		return rc, nil
 	}
 	return addRootLine(rc, "ip dhcp snooping vlan "+strings.Join(list, " ")+" "), nil
+}
+
+// emuAAA applies an AAA line. A list line replaces the list of the same
+// kind ("aaa authentication login default ..."); "no" removes the line
+// it names, whatever methods follow (assumed). Other lines are added or
+// removed as they are.
+func emuAAA(rc, line string) string {
+	remove := strings.HasPrefix(line, "no ")
+	line = strings.TrimPrefix(line, "no ")
+	key := line
+	for _, list := range []string{"aaa authentication login default", "aaa authentication web-server default"} {
+		if strings.HasPrefix(line, list+" ") {
+			key = list + " "
+		}
+	}
+	var kept []string
+	for _, l := range strings.SplitAfter(rc, "\n") {
+		t := strings.TrimRight(l, "\r\n ")
+		if t == key || (strings.HasSuffix(key, " ") && strings.HasPrefix(t, key)) {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	rc = strings.Join(kept, "")
+	if remove {
+		return rc
+	}
+	return addRootLine(rc, line)
 }
