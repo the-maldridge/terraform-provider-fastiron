@@ -82,6 +82,8 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return addRootLine(rc, line), nil
 	case line == "no hostname":
 		return emuHostnameRe.ReplaceAllString(rc, ""), nil
+	case strings.HasPrefix(line, "ip dhcp snooping vlan "), strings.HasPrefix(line, "no ip dhcp snooping vlan "):
+		return emuDHCPSnooping(rc, line)
 	case line == "exit":
 		e.ctx, e.iface = 0, ""
 		return rc, nil
@@ -368,4 +370,48 @@ func emuInterface(rc, port, line string) string {
 		return rc
 	}
 	return addRootLine(rc, strings.Join(block, "\n")+"\n!")
+}
+
+var emuSnoopingRe = regexp.MustCompile(`(?m)^ip dhcp snooping vlan .*\r?\n`)
+
+// emuDHCPSnooping applies "[no] ip dhcp snooping vlan N..." to the one
+// "ip dhcp snooping vlan" line, which lists the VLANs in order as
+// icx00 prints them ("ip dhcp snooping vlan 10 15 25 "), and goes when
+// none is left. A VLAN that does not exist is refused (assumed).
+func emuDHCPSnooping(rc, line string) (string, error) {
+	have, err := client.ParseRunningConfigDHCPSnooping(rc)
+	if err != nil {
+		return rc, err
+	}
+	remove := strings.HasPrefix(line, "no ")
+	var ids []int
+	for _, f := range strings.Fields(strings.TrimPrefix(strings.TrimPrefix(line, "no "), "ip dhcp snooping vlan ")) {
+		id, err := strconv.Atoi(f)
+		if err != nil {
+			return rc, fmt.Errorf("Invalid input -> %s", f)
+		}
+		ids = append(ids, id)
+	}
+	vlans, _ := emuSplitVLANs(rc)
+	set := map[int]bool{}
+	for _, id := range have {
+		set[id] = true
+	}
+	for _, id := range ids {
+		if !remove && vlans[id] == nil {
+			return rc, fmt.Errorf("Error - VLAN %d does not exist", id)
+		}
+		set[id] = !remove
+	}
+	var list []string
+	for id := 1; id <= client.MaxVLAN; id++ {
+		if set[id] {
+			list = append(list, strconv.Itoa(id))
+		}
+	}
+	rc = emuSnoopingRe.ReplaceAllString(rc, "")
+	if len(list) == 0 {
+		return rc, nil
+	}
+	return addRootLine(rc, "ip dhcp snooping vlan "+strings.Join(list, " ")+" "), nil
 }

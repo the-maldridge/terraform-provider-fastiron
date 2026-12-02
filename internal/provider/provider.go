@@ -250,6 +250,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 		NewVLANResource,
 		NewManagementVLANResource,
 		NewInterfaceResource,
+		NewDHCPSnoopingResource,
 	}
 }
 
