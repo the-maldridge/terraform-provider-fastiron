@@ -57,7 +57,7 @@ route`).
 | interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. Verified on icx00 (1/1/11) |
 | dhcp-snooping | `fastiron_dhcp_snooping` (`vlans`), singleton; one VLAN per line, read back. `relay` (Option 82) not covered. Verified on icx00 |
 | aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Verified on icx00 |
-| management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Not yet run through the provider on hardware |
+| management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -173,7 +173,9 @@ http` prints (default on); `web-management https` prints (default off),
 and `no web-management https` says `Note: ip ssl client continues to be
 in enabled mode if enabled` (not an error). `show telnet` gives `Telnet
 server status`; there is no `show web-connection`. `ip ssh ?` offers
-`disable`, which the provider must never send over SSH. `show interfaces
+`disable`, which the provider must never send over SSH. Through the
+provider over SSH: `no web-management http` + `web-management https`,
+then back, each with a clean plan and a working SSH login after. `show interfaces
 ethernet` then says `is disabled` and `Port name is tf test`.
 
 ## Unverified (needs hardware, ask first)
