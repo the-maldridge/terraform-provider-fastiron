@@ -36,14 +36,19 @@ var (
 )
 
 // failures are the substrings that mean the switch rejected a command.
-// The first three, and "Error -" ("Error - Invalid vlan 99999. Valid
+// The first, "Incomplete command.", and "Error -" ("Error - Invalid vlan 99999. Valid
 // range is between 1 and 4095"), were recorded. "Ambiguous input" was
-// not seen and is a guess.
+// not seen and is a guess. The already-a-member message below was
+// reported by the switch's owner, not recorded.
 var failures = []string{
 	"Invalid input ->",
 	"Incomplete command.",
 	"Ambiguous input",
 	"Error -",
+	// A port that is untagged in one VLAN cannot be made untagged in
+	// another: "Port(s) ethe 1/1/1  are already a member of VLAN 999".
+	// It carries no "Error" or "Invalid input" prefix.
+	"are already a member of VLAN",
 }
 
 // enablePasswordPrompt is what "enable" asks when it needs a password.

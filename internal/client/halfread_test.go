@@ -9,6 +9,7 @@ import (
 // cut short and expects an error quoting it rather than the setting
 // silently reading as absent.
 func TestParsersRejectHalfReadLines(t *testing.T) {
+	vlans := func(s string) error { _, err := ParseRunningConfigVLANs(s); return err }
 	hostname := func(s string) error { _, err := ParseRunningConfigHostname(s); return err }
 
 	tests := map[string]struct {
@@ -16,7 +17,10 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		cfg   string
 		line  string
 	}{
-		"hostname": {hostname, "hostname\nend\n", "hostname"},
+		"hostname":      {hostname, "hostname\nend\n", "hostname"},
+		"vlan header":   {vlans, "vlan x by port\nend\n", "vlan x by port"},
+		"vlan tagged":   {vlans, "vlan 10 by port\n tagged\nend\n", "tagged"},
+		"vlan untagged": {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

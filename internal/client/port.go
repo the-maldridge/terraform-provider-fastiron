@@ -161,18 +161,15 @@ func ParsePortList(s string) ([]string, error) {
 	return out, nil
 }
 
-// FormatPortList formats port references as a configuration port list:
-// consecutive ports on one module collapse to a range ("ethe 1/1/1 to
-// 1/1/3"), each run introduced by "ethe", in port order. Duplicates are
-// collapsed. It is the inverse of ParsePortList, and what the switch
-// prints. An empty list formats as "".
-func FormatPortList(refs []string) (string, error) {
+// portRuns returns the runs FormatPortList joins: one "ethe A" or
+// "ethe A to B" per run of consecutive ports on a module.
+func portRuns(refs []string) ([]string, error) {
 	ports := make([]Port, 0, len(refs))
 	seen := make(map[Port]bool)
 	for _, ref := range refs {
 		p, err := ParsePort(ref)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -180,18 +177,61 @@ func FormatPortList(refs []string) (string, error) {
 		}
 	}
 	sort.Slice(ports, func(i, j int) bool { return ports[i].less(ports[j]) })
-	var parts []string
+	var runs []string
 	for i := 0; i < len(ports); {
 		j := i
 		for j+1 < len(ports) && ports[j+1].Unit == ports[i].Unit && ports[j+1].Slot == ports[i].Slot && ports[j+1].Num == ports[j].Num+1 {
 			j++
 		}
 		if j == i {
-			parts = append(parts, "ethe "+ports[i].String())
+			runs = append(runs, "ethe "+ports[i].String())
 		} else {
-			parts = append(parts, "ethe "+ports[i].String()+" to "+ports[j].String())
+			runs = append(runs, "ethe "+ports[i].String()+" to "+ports[j].String())
 		}
 		i = j + 1
 	}
-	return strings.Join(parts, " "), nil
+	return runs, nil
+}
+
+// FormatPortList formats port references as a configuration port list:
+// consecutive ports on one module collapse to a range ("ethe 1/1/1 to
+// 1/1/3"), each run introduced by "ethe", in port order. Duplicates are
+// collapsed. It is the inverse of ParsePortList, and what the switch
+// prints. An empty list formats as "".
+func FormatPortList(refs []string) (string, error) {
+	runs, err := portRuns(refs)
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(runs, " "), nil
+}
+
+// FormatPortListLines is FormatPortList split over as many lines as it
+// takes to keep each at most maxLen characters, never splitting a run.
+// A command line has a length limit; a VLAN with ports scattered over a
+// whole stack can exceed it. (The limit of FastIron is not measured:
+// callers pass a conservative one.) A run longer than maxLen gets a
+// line of its own.
+func FormatPortListLines(refs []string, maxLen int) ([]string, error) {
+	runs, err := portRuns(refs)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	cur := ""
+	for _, run := range runs {
+		switch {
+		case cur == "":
+			cur = run
+		case len(cur)+1+len(run) <= maxLen:
+			cur += " " + run
+		default:
+			lines = append(lines, cur)
+			cur = run
+		}
+	}
+	if cur != "" {
+		lines = append(lines, cur)
+	}
+	return lines, nil
 }

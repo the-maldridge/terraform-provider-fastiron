@@ -184,3 +184,20 @@ func TestSendConfigEmpty(t *testing.T) {
 		}
 	})
 }
+
+func TestSendConfigAlreadyAMember(t *testing.T) {
+	// FastIron refuses a port that is untagged in another VLAN with a
+	// message that has no "Error" or "Invalid input" prefix. The message
+	// is as the switch's owner reported it.
+	synthetic(t, "", join(
+		loginPrivileged(),
+		cmd("configure terminal", "", "SSH@icx00(config)#"),
+		cmd("vlan 40", "", "SSH@icx00(config-vlan-40)#"),
+		cmd("untagged ethe 1/1/1", "Port(s) ethe 1/1/1  are already a member of VLAN 999\r\n", "SSH@icx00(config-vlan-40)#"),
+	), func(t *testing.T, ctx context.Context, cl *Client) {
+		err := cl.SendConfig(ctx, "vlan 40\nuntagged ethe 1/1/1")
+		if err == nil || !strings.Contains(err.Error(), "already a member of VLAN 999") {
+			t.Fatalf("SendConfig = %v, want the switch's refusal", err)
+		}
+	})
+}
