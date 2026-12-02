@@ -67,7 +67,21 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-14. `release-prep`: README, examples, docs, `CHANGELOG.md` `v0.1.0`.
+14. `lag` (FastIron's trunk; also teach the interface and VLAN parsers
+    about LAGs).
+15. `spanning-tree` (switch-wide and per-port priority).
+16. `data-interfaces` (`fastiron_interfaces` data source).
+17. `enable-password` (verify the provider's `enable_password` path
+    over the console first).
+18. `ntp`.
+19. `snmp`.
+20. `igmp`.
+21. `release-prep`: README, examples, docs, `CHANGELOG.md` `v0.1.0`.
+
+Order and details, plus smaller additions (the switch's own IP, TFTP,
+syslog) and the aoss resources not to port: PLAN.md section 5. These
+come from a comparison with terraform-provider-aoss (public on GitHub as
+the-maldridge/terraform-provider-aoss; not checked out on this machine).
 
 Each needs: a parser plus `Build*Config` in `internal/client/`, a
 resource following `resource_hostname.go` / `resource_vlan.go`, an

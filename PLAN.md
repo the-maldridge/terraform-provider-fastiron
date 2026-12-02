@@ -197,10 +197,60 @@ and fast-forwarded into `master`. Names are suggestions.
 11. `management-services` (telnet and friends).
 12. `user`.
 13. `manager`.
-14. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
+14. `lag`: `fastiron_lag` (FastIron's trunk: `lag NAME static|dynamic
+    id N`, `ports ethe ...`, deploy). The most important gap: uplinks
+    need it, and today `ParseRunningConfigInterfaces` skips `lag` blocks
+    and `fastiron_vlan` knows nothing of LAG members. Teach both, and the
+    port type, about LAGs. Verify the block format, the deploy step and
+    how VLAN membership of a LAG prints, on spare ports, with
+    permission.
+15. `spanning-tree`: `fastiron_spanning_tree` (whether it runs, mode,
+    bridge priority) and `fastiron_spanning_tree_port` (port priority),
+    after aoss's pair. icx00's config has no `spanning-tree` line, so
+    first read (read-only) what runs by default and whether it is set
+    per VLAN or globally. Changing it re-converges ports: test on a quiet
+    VLAN, with permission.
+16. `data-interfaces`: `fastiron_interfaces` data source, every port and
+    LAG (`show interfaces brief`), after aoss's `aoss_interfaces`, so
+    configurations can iterate over ports.
+17. `enable-password`: `fastiron_enable_password` (`enable
+    super-user-password`, given as a hash if the switch takes one).
+    Without it the privilege levels of `fastiron_user` do not hold (a
+    read-only user reached `#`). The provider's `enable_password` path
+    and the enable prompt are still unverified: verify them in the same
+    segment, over the console, before setting it over SSH, so the
+    provider cannot lock itself out.
+18. `ntp`: `fastiron_ntp` (`clock timezone`, the `ntp` block's
+    `server` lines). icx00's clock reads January 2025.
+19. `snmp`: `fastiron_snmp_community` (`snmp-server community NAME
+    ro|rw`), after aoss. The community string is sensitive and is in
+    state.
+20. `igmp`: IGMP snooping per VLAN (`ip multicast` and per-VLAN
+    `multicast` on FastIron; verify), after aoss's `aoss_igmp`.
+21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
     Tagging is the owner's decision.
 
-Segments 3 to 13 each need a parser, `Build*Config`, a resource, an
+Smaller additions to fold into a segment above or their own:
+
+- The switch's own IP address. On the L2 image it follows the management
+  VLAN (`ip dhcp-client`, `default-gateway ... dynamic`; icx00 is on
+  DHCP). aoss has `vlan.dhcp`; a FastIron equivalent should manage DHCP
+  versus a static `ip address` and `default-gateway`. Moving the
+  management VLAN without it leaves the switch unreachable until DHCP
+  answers on the new VLAN.
+- The TFTP server in `fastiron_management_services` (aoss has
+  `tftp_server`); find the FastIron command first.
+- Syslog (`logging host`).
+
+aoss resources with no FastIron counterpart, not to port as they are:
+`aoss_primary_vlan` (nearest: `default-vlan-id`), `aoss_system_settings`
+(HPE transceivers, auto-update, HPE Activate),
+`aoss_authorization_group` and `aoss_command_authorization` (FastIron
+uses privilege levels, which `fastiron_user` sets), and
+`aoss_static_route` (icx00's L2 image has a default gateway but no
+routing table).
+
+Segments 3 to 20 each need a parser, `Build*Config`, a resource, an
 example, tests against the fixture (and `core0Without`-style helpers to
 remove a feature from the baseline config), and a `halfRead` case so an
 unrecognised line is rejected rather than silently dropped.
