@@ -58,7 +58,7 @@ route`).
 | dhcp-snooping | `fastiron_dhcp_snooping` (`vlans`), singleton; one VLAN per line, read back. `relay` (Option 82) not covered. Verified on icx00 |
 | aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Verified on icx00 |
 | management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Verified on icx00 |
-| user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Not yet run through the provider on hardware |
+| user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -185,7 +185,12 @@ out, as for super). `no username tfprobe` asked nothing. Privilege
 levels: 0 read-write, 4 port-config, 5 read-only, 6 cloud-user, 7
 no-syslog-read. **Security:** the read-only user reached
 `SSH@icx00#` with `enable` ("No password has been assigned yet..."):
-with no enable password, privilege levels do not hold.
+with no enable password, privilege levels do not hold. Through the
+provider over SSH: create (priv 5), then re-issuing the line with
+privilege 4 and a new hash replaced both, then `no username tfprobe`;
+each with a clean plan, the hash as set in `show users`, a working
+login with the new password, and the hash only as `<redacted>` in the
+debug log.
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and
