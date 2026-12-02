@@ -15,6 +15,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 	snooping := func(s string) error { _, err := ParseRunningConfigDHCPSnooping(s); return err }
 	aaa := func(s string) error { _, err := ParseRunningConfigAAA(s); return err }
 	users := func(s string) error { _, err := ParseShowUsers(s); return err }
+	manager := func(s string) error { _, err := ParseRunningConfigManager(s); return err }
 	usersHeader := "Username                                        Password                           Encrypt   Priv Status   Expire Time\n"
 
 	tests := map[string]struct {
@@ -22,21 +23,24 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		cfg   string
 		line  string
 	}{
-		"hostname":            {hostname, "hostname\nend\n", "hostname"},
-		"vlan header":         {vlans, "vlan x by port\nend\n", "vlan x by port"},
-		"vlan tagged":         {vlans, "vlan 10 by port\n tagged\nend\n", "tagged"},
-		"vlan untagged":       {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
-		"interface header":    {ifaces, "interface ethernet 1/3\nend\n", "interface ethernet 1/3"},
-		"interface port-name": {ifaces, "interface ethernet 1/3/1\n port-name\nend\n", "port-name"},
-		"users row cut":       {users, usersHeader + "super                                           $1$y2Ri\n", "$1$y2Ri"},
-		"users hash cut":      {users, usersHeader + "super                                           $1$abcdefgh$0123 enabled   0    enabled  Never\n", "$1$abcdefgh$0123"},
-		"aaa login empty":     {aaa, "aaa authentication login default\nend\n", "aaa authentication login default"},
-		"aaa login cut":       {aaa, "aaa authentication login default loc\nend\n", "loc"},
-		"aaa web cut":         {aaa, "aaa authentication web-server default radius lo\nend\n", "radius lo"},
-		"dhcp snooping vlan":  {snooping, "ip dhcp snooping vlan\nend\n", "ip dhcp snooping vlan"},
-		"interface speed":     {ifaces, "interface ethernet 1/3/2\n speed-duplex\nend\n", "speed-duplex"},
-		"interface dhcp":      {ifaces, "interface ethernet 1/3/1\n dhcp snooping tr\nend\n", "dhcp snooping tr"},
-		"management-vlan":     {vlans, "vlan 30 by port\n management-vlan 30\nend\n", "management-vlan 30"},
+		"hostname":               {hostname, "hostname\nend\n", "hostname"},
+		"vlan header":            {vlans, "vlan x by port\nend\n", "vlan x by port"},
+		"vlan tagged":            {vlans, "vlan 10 by port\n tagged\nend\n", "tagged"},
+		"vlan untagged":          {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
+		"interface header":       {ifaces, "interface ethernet 1/3\nend\n", "interface ethernet 1/3"},
+		"interface port-name":    {ifaces, "interface ethernet 1/3/1\n port-name\nend\n", "port-name"},
+		"users row cut":          {users, usersHeader + "super                                           $1$y2Ri\n", "$1$y2Ri"},
+		"users hash cut":         {users, usersHeader + "super                                           $1$abcdefgh$0123 enabled   0    enabled  Never\n", "$1$abcdefgh$0123"},
+		"manager registrar cut":  {manager, "manager regis\nend\n", "manager regis"},
+		"manager port-list cut":  {manager, "manager port-list 98x\nend\n", "manager port-list 98x"},
+		"manager port-list bare": {manager, "manager port-list\nend\n", "manager port-list"},
+		"aaa login empty":        {aaa, "aaa authentication login default\nend\n", "aaa authentication login default"},
+		"aaa login cut":          {aaa, "aaa authentication login default loc\nend\n", "loc"},
+		"aaa web cut":            {aaa, "aaa authentication web-server default radius lo\nend\n", "radius lo"},
+		"dhcp snooping vlan":     {snooping, "ip dhcp snooping vlan\nend\n", "ip dhcp snooping vlan"},
+		"interface speed":        {ifaces, "interface ethernet 1/3/2\n speed-duplex\nend\n", "speed-duplex"},
+		"interface dhcp":         {ifaces, "interface ethernet 1/3/1\n dhcp snooping tr\nend\n", "dhcp snooping tr"},
+		"management-vlan":        {vlans, "vlan 30 by port\n management-vlan 30\nend\n", "management-vlan 30"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

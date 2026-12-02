@@ -88,6 +88,8 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return emuHostnameRe.ReplaceAllString(rc, ""), nil
 	case strings.HasPrefix(line, "ip dhcp snooping vlan "), strings.HasPrefix(line, "no ip dhcp snooping vlan "):
 		return emuDHCPSnooping(rc, line)
+	case strings.HasPrefix(line, "manager "), strings.HasPrefix(line, "no manager "):
+		return emuManager(rc, line)
 	case emuServiceDefaults[strings.TrimPrefix(line, "no ")] != nil:
 		return emuManagementService(rc, line), nil
 	case strings.HasPrefix(line, "aaa "), strings.HasPrefix(line, "no aaa "), line == "enable aaa console", line == "no enable aaa console":
@@ -512,4 +514,35 @@ func emuUser(f *fakeSwitch, rc, line string) string {
 	}
 	f.shows["show users"] = users
 	return rc
+}
+
+// emuManager applies a manager line as icx00 does: "manager disable",
+// "manager registrar [HOST]" (replacing the line), "no manager
+// registrar", and "[no] manager port-list ...", which is refused unless
+// the agent is disabled.
+func emuManager(rc, line string) (string, error) {
+	remove := strings.HasPrefix(line, "no ")
+	body := strings.TrimPrefix(line, "no ")
+	key := body
+	for _, k := range []string{"manager registrar", "manager port-list"} {
+		if body == k || strings.HasPrefix(body, k+" ") {
+			key = k
+		}
+	}
+	if key == "manager port-list" && !regexp.MustCompile(`(?m)^manager disable\r?$`).MatchString(rc) {
+		return rc, fmt.Errorf("SZ is not in disabled state so unable to configure")
+	}
+	var kept []string
+	for _, l := range strings.SplitAfter(rc, "\n") {
+		t := strings.TrimRight(l, "\r\n ")
+		if t == key || strings.HasPrefix(t, key+" ") {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	rc = strings.Join(kept, "")
+	if remove {
+		return rc, nil
+	}
+	return addRootLine(rc, body), nil
 }

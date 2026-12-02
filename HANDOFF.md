@@ -59,6 +59,7 @@ route`).
 | aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Verified on icx00 |
 | management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Verified on icx00 |
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
+| manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Not yet run through the provider on hardware |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -66,7 +67,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-13. `manager` (`manager registrar`, `manager port-list 987`).
 14. `release-prep`: README, examples, docs, `CHANGELOG.md` `v0.1.0`.
 
 Each needs: a parser plus `Build*Config` in `internal/client/`, a
@@ -191,6 +191,19 @@ privilege 4 and a new hash replaced both, then `no username tfprobe`;
 each with a clean plan, the hash as set in `show users`, a working
 login with the new password, and the hash only as `<redacted>` in the
 debug log.
+
+Manager, by hand on the console (2026-12-02; ended identical to the
+start): the agent had registrar discovery on and retried resolving
+`ruckuscontroller` every 5 minutes (retry ~800). `no manager
+registrar` removes the line ("Switch registrar discovery feature is
+disabled."); `manager registrar` restores it with the default host
+`sw-registrar.ruckuswireless.com`; `manager registrar HOST` replaces the
+line and prints the host. `manager disable` prints ("SZ Disable
+Initiated..."), `no manager disable` removes it. `manager port-list`
+in either form is refused unless disabled: "SZ is not in disabled state
+so unable to configure" (now a failure string). While disabled, `no
+manager port-list 987` removes the line (status then lists no port),
+and `manager port-list 987 4443` prints as given.
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and

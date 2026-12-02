@@ -60,6 +60,10 @@ var failures = []string{
 	// is refused with "ERROR: MANAGEMENT VLAN has been configured as
 	// 10". Note the case and the colon; "Error -" does not catch it.
 	"ERROR:",
+	// Recorded on icx00's console: "manager port-list" while the
+	// manager is not disabled answers "SZ is not in disabled state so
+	// unable to configure" and changes nothing.
+	"unable to configure",
 }
 
 // enablePasswordPrompt is what "enable" asks when it needs a password.

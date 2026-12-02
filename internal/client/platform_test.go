@@ -42,12 +42,32 @@ func TestPrompts(t *testing.T) {
 
 // TestManagementVLANRefusalFails checks the switch's refusal of a second
 // management VLAN, as recorded on icx00's console, counts as a failure.
-func TestManagementVLANRefusalFails(t *testing.T) {
-	out := "management-vlan\r\nERROR: MANAGEMENT VLAN has been configured as 10\r\n"
-	for _, f := range failures {
-		if strings.Contains(out, f) {
-			return
+// TestRefusalsFail checks that refusals recorded on icx00 match a
+// failure string.
+func TestRefusalsFail(t *testing.T) {
+	for _, out := range []string{
+		"management-vlan\r\nERROR: MANAGEMENT VLAN has been configured as 10\r\n",
+		"no manager port-list 987\r\nSZ is not in disabled state so unable to configure\r\n",
+	} {
+		matched := false
+		for _, f := range failures {
+			matched = matched || strings.Contains(out, f)
+		}
+		if !matched {
+			t.Errorf("no failure string matches %q", out)
 		}
 	}
-	t.Fatalf("no failure string matches %q", out)
+	// Messages icx00 prints on success must not match.
+	for _, out := range []string{
+		"no manager registrar\r\nSwitch registrar discovery feature is disabled.\r\n",
+		"manager registrar r.example.net\r\nSZ switch registrar is set to r.example.net\r\n",
+		"manager disable\r\nSZ Disable Initiated...\r\nSZ Connection would be disconnected now if connected...\r\n",
+		"no web-management https\r\nNote: ip ssl client continues to be in enabled mode if enabled\r\n",
+	} {
+		for _, f := range failures {
+			if strings.Contains(out, f) {
+				t.Errorf("failure string %q matches a success: %q", f, out)
+			}
+		}
+	}
 }
