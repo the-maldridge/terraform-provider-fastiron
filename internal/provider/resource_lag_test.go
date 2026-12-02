@@ -157,3 +157,26 @@ func TestVLANLAGBothTaggedAndUntagged(t *testing.T) {
 		t.Fatalf("diagnostics = %v", resp.Diagnostics)
 	}
 }
+
+// A set holding a value not known until apply, such as
+// [fastiron_lag.x.lag_id] or a port from another resource, must
+// validate, not fail to convert.
+func TestVLANValidateUnknownElements(t *testing.T) {
+	ts := newTestServer(t, fixtureSwitch(t))
+	vt := ts.resourceType("fastiron_vlan")
+	unknownLAG := tftypes.NewValue(tftypes.Set{ElementType: tftypes.Number}, []tftypes.Value{tftypes.NewValue(tftypes.Number, tftypes.UnknownValue)})
+	unknownPort := tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, []tftypes.Value{tftypes.NewValue(tftypes.String, tftypes.UnknownValue)})
+	resp, err := ts.server.ValidateResourceConfig(context.Background(), &tfprotov6.ValidateResourceConfigRequest{
+		TypeName: "fastiron_vlan",
+		Config: ts.object(vt, map[string]tftypes.Value{
+			"vlan_id": tfInt(20), "tagged_lags": unknownLAG, "untagged_lags": tfIntSet(),
+			"tagged_ports": unknownPort, "untagged_ports": tfStringSet(),
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v", resp.Diagnostics)
+	}
+}

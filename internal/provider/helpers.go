@@ -61,11 +61,26 @@ func setOfStrings(ctx context.Context, elemType attr.Type, vals []string, diags 
 	return s
 }
 
-// stringsFromSet converts a types.Set of strings to a slice. Null and
-// unknown sets yield an empty slice.
+// setKnown reports whether s and every element of it are known. A set
+// can be known while an element is not, as in "[fastiron_lag.x.lag_id]"
+// before the LAG exists; ElementsAs fails on such a set.
+func setKnown(s types.Set) bool {
+	if s.IsUnknown() {
+		return false
+	}
+	for _, e := range s.Elements() {
+		if e.IsUnknown() {
+			return false
+		}
+	}
+	return true
+}
+
+// stringsFromSet converts a types.Set of strings to a slice. Null sets
+// and sets not fully known (see setKnown) yield an empty slice.
 func stringsFromSet(ctx context.Context, s types.Set, diags *diag.Diagnostics) []string {
 	out := []string{}
-	if s.IsNull() || s.IsUnknown() {
+	if s.IsNull() || !setKnown(s) {
 		return out
 	}
 	diags.Append(s.ElementsAs(ctx, &out, false)...)

@@ -132,7 +132,7 @@ func (r *vlanResource) ValidateConfig(ctx context.Context, req resource.Validate
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if m.TaggedPorts.IsUnknown() || m.UntaggedPorts.IsUnknown() {
+	if !setKnown(m.TaggedPorts) || !setKnown(m.UntaggedPorts) {
 		return
 	}
 	tagged := portRefs(ctx, m.TaggedPorts, &resp.Diagnostics)
@@ -154,7 +154,7 @@ func (r *vlanResource) ValidateConfig(ctx context.Context, req resource.Validate
 		resp.Diagnostics.AddAttributeError(path.Root("untagged_ports"), "Port both tagged and untagged",
 			fmt.Sprintf("%s cannot be tagged and untagged in the same VLAN", strings.Join(both, ", ")))
 	}
-	if !m.TaggedLAGs.IsUnknown() && !m.UntaggedLAGs.IsUnknown() {
+	if setKnown(m.TaggedLAGs) && setKnown(m.UntaggedLAGs) {
 		taggedLAGs := lagIDs(ctx, m.TaggedLAGs, &resp.Diagnostics)
 		untaggedLAGs := lagIDs(ctx, m.UntaggedLAGs, &resp.Diagnostics)
 		for _, id := range untaggedLAGs {
@@ -190,7 +190,7 @@ func lagSetAttribute(desc string) schema.SetAttribute {
 
 // lagIDs returns the sorted LAG ids in s, nil for none.
 func lagIDs(ctx context.Context, s types.Set, diags *diag.Diagnostics) []int {
-	if s.IsNull() || s.IsUnknown() {
+	if s.IsNull() || !setKnown(s) {
 		return nil
 	}
 	var raw []int64
