@@ -4,16 +4,21 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -37,6 +42,8 @@ type vlanModel struct {
 	Name          types.String `tfsdk:"name"`
 	TaggedPorts   types.Set    `tfsdk:"tagged_ports"`
 	UntaggedPorts types.Set    `tfsdk:"untagged_ports"`
+	TaggedLAGs    types.Set    `tfsdk:"tagged_lags"`
+	UntaggedLAGs  types.Set    `tfsdk:"untagged_lags"`
 }
 
 // NewVLANResource returns the fastiron_vlan resource.
@@ -99,8 +106,11 @@ func (r *vlanResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					stringFunc{desc: "must be 1 to 32 characters without whitespace", check: validateVLANName},
 				},
 			},
-			"tagged_ports":   portSetAttribute("The tagged member ports of the VLAN, as `unit/slot/port` such as `1/1/12`. A port may be tagged in many VLANs."),
-			"untagged_ports": portSetAttribute("The untagged member ports of the VLAN, as `unit/slot/port` such as `1/1/4`. A port is untagged in at most one VLAN."),
+			"tagged_ports": portSetAttribute("The tagged member ports of the VLAN, as `unit/slot/port` such as `1/1/12`. A port may be tagged in many VLANs."),
+			"untagged_ports": portSetAttribute("The untagged member ports of the VLAN, as `unit/slot/port` such as `1/1/4`. A port is untagged in at most one VLAN. " +
+				"A port that joins a LAG leaves this set: the switch moves its membership to the LAG."),
+			"tagged_lags":   lagSetAttribute("The ids of the LAGs tagged in the VLAN (`tagged lag N`), as `fastiron_lag`'s `lag_id`."),
+			"untagged_lags": lagSetAttribute("The ids of the LAGs untagged in the VLAN (`untagged lag N`). A LAG is untagged in at most one VLAN."),
 		},
 	}
 }
@@ -144,11 +154,64 @@ func (r *vlanResource) ValidateConfig(ctx context.Context, req resource.Validate
 		resp.Diagnostics.AddAttributeError(path.Root("untagged_ports"), "Port both tagged and untagged",
 			fmt.Sprintf("%s cannot be tagged and untagged in the same VLAN", strings.Join(both, ", ")))
 	}
+	if !m.TaggedLAGs.IsUnknown() && !m.UntaggedLAGs.IsUnknown() {
+		taggedLAGs := lagIDs(ctx, m.TaggedLAGs, &resp.Diagnostics)
+		untaggedLAGs := lagIDs(ctx, m.UntaggedLAGs, &resp.Diagnostics)
+		for _, id := range untaggedLAGs {
+			if slices.Contains(taggedLAGs, id) {
+				resp.Diagnostics.AddAttributeError(path.Root("untagged_lags"), "LAG both tagged and untagged",
+					fmt.Sprintf("LAG %d cannot be tagged and untagged in the same VLAN", id))
+			}
+		}
+		if !m.VLANID.IsUnknown() && m.VLANID.ValueInt64() == client.DefaultVLAN && len(untaggedLAGs) > 0 {
+			resp.Diagnostics.AddAttributeError(path.Root("untagged_lags"), "Untagged LAGs on the default VLAN",
+				"As with ports, the untagged members of VLAN 1 are implicit. Leave untagged_lags empty.")
+		}
+	}
 	if !m.VLANID.IsUnknown() && m.VLANID.ValueInt64() == client.DefaultVLAN && len(untagged) > 0 {
 		resp.Diagnostics.AddAttributeError(path.Root("untagged_ports"), "Untagged ports on the default VLAN",
 			"The untagged ports of VLAN 1 are implicit: every port that is untagged in no other VLAN. Leave untagged_ports empty; "+
 				"a port returns to VLAN 1 when it is removed from the VLAN it is untagged in.")
 	}
+}
+
+func lagSetAttribute(desc string) schema.SetAttribute {
+	return schema.SetAttribute{
+		ElementType: types.Int64Type,
+		Optional:    true,
+		Computed:    true,
+		Default:     setdefault.StaticValue(types.SetValueMust(types.Int64Type, []attr.Value{})),
+		Description: desc + " When a LAG gets its first ports, the switch moves their VLAN membership to the LAG.",
+		Validators: []validator.Set{
+			setvalidator.ValueInt64sAre(int64validator.AtLeast(1)),
+		},
+	}
+}
+
+// lagIDs returns the sorted LAG ids in s, nil for none.
+func lagIDs(ctx context.Context, s types.Set, diags *diag.Diagnostics) []int {
+	if s.IsNull() || s.IsUnknown() {
+		return nil
+	}
+	var raw []int64
+	diags.Append(s.ElementsAs(ctx, &raw, false)...)
+	var ids []int
+	for _, v := range raw {
+		ids = append(ids, int(v))
+	}
+	sort.Ints(ids)
+	return ids
+}
+
+// setOfInts returns ids as a set of Int64.
+func setOfInts(ctx context.Context, ids []int, diags *diag.Diagnostics) types.Set {
+	vals := make([]int64, len(ids))
+	for i, id := range ids {
+		vals[i] = int64(id)
+	}
+	set, d := types.SetValueFrom(ctx, types.Int64Type, vals)
+	diags.Append(d...)
+	return set
 }
 
 // portRefs returns the canonical port references in s. The values
@@ -182,9 +245,11 @@ func readVLANs(ctx context.Context, cl *session) (map[int]client.VLANConfig, err
 func (r *vlanResource) write(ctx context.Context, m *vlanModel, diags *diag.Diagnostics) {
 	id := int(m.VLANID.ValueInt64())
 	desired := client.VLANConfig{
-		ID:       id,
-		Tagged:   portRefs(ctx, m.TaggedPorts, diags),
-		Untagged: portRefs(ctx, m.UntaggedPorts, diags),
+		ID:           id,
+		Tagged:       portRefs(ctx, m.TaggedPorts, diags),
+		Untagged:     portRefs(ctx, m.UntaggedPorts, diags),
+		TaggedLAGs:   lagIDs(ctx, m.TaggedLAGs, diags),
+		UntaggedLAGs: lagIDs(ctx, m.UntaggedLAGs, diags),
 	}
 	if !m.Name.IsUnknown() {
 		desired.Name = m.Name.ValueString()
@@ -253,6 +318,21 @@ func checkVLAN(desired, got client.VLANConfig) error {
 			problems = append(problems, fmt.Sprintf("%s ports unexpected: %s", c.kind, strings.Join(remove, ", ")))
 		}
 	}
+	for _, c := range []struct {
+		kind      string
+		got, want []int
+	}{
+		{"tagged", got.TaggedLAGs, desired.TaggedLAGs},
+		{"untagged", got.UntaggedLAGs, desired.UntaggedLAGs},
+	} {
+		add, remove := client.IntDiff(c.got, c.want)
+		if len(add) > 0 {
+			problems = append(problems, fmt.Sprintf("%s LAGs missing: %v", c.kind, add))
+		}
+		if len(remove) > 0 {
+			problems = append(problems, fmt.Sprintf("%s LAGs unexpected: %v", c.kind, remove))
+		}
+	}
 	if len(problems) > 0 {
 		return fmt.Errorf("fastiron: vlan %d does not match after configuring: %s", desired.ID, strings.Join(problems, "; "))
 	}
@@ -318,6 +398,8 @@ func (r *vlanResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		Name:          types.StringValue(vlan.Name),
 		TaggedPorts:   setOfStrings(ctx, portType{}, vlan.Tagged, &resp.Diagnostics),
 		UntaggedPorts: setOfStrings(ctx, portType{}, vlan.Untagged, &resp.Diagnostics),
+		TaggedLAGs:    setOfInts(ctx, vlan.TaggedLAGs, &resp.Diagnostics),
+		UntaggedLAGs:  setOfInts(ctx, vlan.UntaggedLAGs, &resp.Diagnostics),
 	}
 	if resp.Diagnostics.HasError() {
 		return

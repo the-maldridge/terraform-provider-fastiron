@@ -235,3 +235,56 @@ func FormatPortListLines(refs []string, maxLen int) ([]string, error) {
 	}
 	return lines, nil
 }
+
+// ParseMemberList parses the member list of a VLAN line, which mixes
+// ports and LAGs: "ethe 1/1/4 to 1/1/8 ethe 1/1/11 lag 10", as icx00
+// prints a VLAN one of whose LAGs holds 1/1/9 and 1/1/10. A LAG is "lag
+// N" or "lag N to M". It returns sorted canonical ports (as
+// ParsePortList) and sorted, de-duplicated LAG ids; either may be
+// empty, not both.
+func ParseMemberList(s string) (ports []string, lags []int, err error) {
+	words := strings.Fields(s)
+	if len(words) == 0 {
+		return nil, nil, fmt.Errorf("fastiron: empty member list")
+	}
+	var eth []string
+	seen := make(map[int]bool)
+	for i := 0; i < len(words); {
+		if !strings.EqualFold(words[i], "lag") {
+			eth = append(eth, words[i])
+			i++
+			continue
+		}
+		if i+1 >= len(words) {
+			return nil, nil, fmt.Errorf("fastiron: member list %q: lag without an id", strings.TrimSpace(s))
+		}
+		lo, err := strconv.Atoi(words[i+1])
+		if err != nil || lo < 1 {
+			return nil, nil, fmt.Errorf("fastiron: member list %q: bad lag id %q", strings.TrimSpace(s), words[i+1])
+		}
+		hi := lo
+		i += 2
+		if i < len(words) && strings.EqualFold(words[i], "to") {
+			if i+1 >= len(words) {
+				return nil, nil, fmt.Errorf("fastiron: member list %q: to without a lag id", strings.TrimSpace(s))
+			}
+			if hi, err = strconv.Atoi(words[i+1]); err != nil || hi < lo {
+				return nil, nil, fmt.Errorf("fastiron: member list %q: bad lag range", strings.TrimSpace(s))
+			}
+			i += 2
+		}
+		for n := lo; n <= hi; n++ {
+			if !seen[n] {
+				seen[n] = true
+				lags = append(lags, n)
+			}
+		}
+	}
+	if len(eth) > 0 {
+		if ports, err = ParsePortList(strings.Join(eth, " ")); err != nil {
+			return nil, nil, err
+		}
+	}
+	sort.Ints(lags)
+	return ports, lags, nil
+}

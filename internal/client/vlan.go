@@ -29,6 +29,11 @@ type VLANConfig struct {
 	// that are untagged nowhere else; see DefaultVLAN.
 	Tagged   []string
 	Untagged []string
+	// TaggedLAGs and UntaggedLAGs are the sorted ids of the member LAGs
+	// ("lag 10"). A port in a LAG is not listed itself: the switch moves
+	// its membership to the LAG. They are nil when there are none.
+	TaggedLAGs   []int
+	UntaggedLAGs []int
 	// Management is set by a "management-vlan" line in the block.
 	Management bool
 }
@@ -84,14 +89,16 @@ func ParseRunningConfigVLANs(output string) (map[int]VLANConfig, error) {
 			return nil, halfRead(line)
 		case strings.HasPrefix(trimmed, "tagged "), strings.HasPrefix(trimmed, "untagged "):
 			kw, rest, _ := strings.Cut(trimmed, " ")
-			ports, err := ParsePortList(rest)
+			ports, lags, err := ParseMemberList(rest)
 			if err != nil {
 				return nil, fmt.Errorf("fastiron: vlan %d: %q: %w", cur.ID, trimmed, err)
 			}
 			if kw == "tagged" {
 				cur.Tagged = unionPorts(cur.Tagged, ports)
+				cur.TaggedLAGs = unionInts(cur.TaggedLAGs, lags)
 			} else {
 				cur.Untagged = unionPorts(cur.Untagged, ports)
+				cur.UntaggedLAGs = unionInts(cur.UntaggedLAGs, lags)
 			}
 		}
 	}
@@ -104,6 +111,55 @@ func nonNil(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+// unionInts returns the sorted union of two id lists.
+func unionInts(a, b []int) []int {
+	seen := make(map[int]bool, len(a)+len(b))
+	var out []int
+	for _, list := range [][]int{a, b} {
+		for _, n := range list {
+			if !seen[n] {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	sort.Ints(out)
+	return out
+}
+
+// IntDiff returns the ids to add to turn current into desired, and those
+// to remove, both sorted.
+func IntDiff(current, desired []int) (add, remove []int) {
+	have := make(map[int]bool, len(current))
+	for _, n := range current {
+		have[n] = true
+	}
+	want := make(map[int]bool, len(desired))
+	for _, n := range desired {
+		want[n] = true
+		if !have[n] {
+			add = append(add, n)
+		}
+	}
+	for _, n := range current {
+		if !want[n] {
+			remove = append(remove, n)
+		}
+	}
+	sort.Ints(add)
+	sort.Ints(remove)
+	return add, remove
+}
+
+// lagCommands returns one "<cmd> lag N" line per LAG.
+func lagCommands(cmd string, lags []int) []string {
+	out := make([]string, len(lags))
+	for i, n := range lags {
+		out[i] = fmt.Sprintf("%s lag %d", cmd, n)
+	}
+	return out
 }
 
 // unionPorts returns the sorted union of two canonical port lists.
@@ -166,11 +222,15 @@ func PortDiff(current, desired []string) (add, remove []string) {
 // "exit" so the next line starts from configuration mode proper.
 func BuildVLANConfig(current *VLANConfig, desired VLANConfig, others map[int]VLANConfig) (string, error) {
 	var curTagged, curUntagged []string
+	var curTaggedLAGs, curUntaggedLAGs []int
 	if current != nil {
 		curTagged, curUntagged = current.Tagged, current.Untagged
+		curTaggedLAGs, curUntaggedLAGs = current.TaggedLAGs, current.UntaggedLAGs
 	}
 	tagAdd, tagRemove := PortDiff(curTagged, desired.Tagged)
 	untagAdd, untagRemove := PortDiff(curUntagged, desired.Untagged)
+	lagTagAdd, lagTagRemove := IntDiff(curTaggedLAGs, desired.TaggedLAGs)
+	lagUntagAdd, lagUntagRemove := IntDiff(curUntaggedLAGs, desired.UntaggedLAGs)
 
 	var lines []string
 
@@ -194,7 +254,17 @@ func BuildVLANConfig(current *VLANConfig, desired VLANConfig, others map[int]VLA
 				taken = append(taken, p)
 			}
 		}
-		if len(taken) == 0 {
+		heldLAG := make(map[int]bool)
+		for _, n := range others[id].UntaggedLAGs {
+			heldLAG[n] = true
+		}
+		var takenLAGs []int
+		for _, n := range lagUntagAdd {
+			if heldLAG[n] {
+				takenLAGs = append(takenLAGs, n)
+			}
+		}
+		if len(taken) == 0 && len(takenLAGs) == 0 {
 			continue
 		}
 		cmds, err := portCommands("no untagged", taken)
@@ -203,6 +273,7 @@ func BuildVLANConfig(current *VLANConfig, desired VLANConfig, others map[int]VLA
 		}
 		lines = append(lines, fmt.Sprintf("vlan %d", id))
 		lines = append(lines, cmds...)
+		lines = append(lines, lagCommands("no untagged", takenLAGs)...)
 		lines = append(lines, "exit")
 	}
 
@@ -224,22 +295,25 @@ func BuildVLANConfig(current *VLANConfig, desired VLANConfig, others map[int]VLA
 	for _, step := range []struct {
 		cmd   string
 		ports []string
+		lags  []int
 	}{
-		{"no tagged", tagRemove},
-		{"no untagged", untagRemove},
-		{"tagged", tagAdd},
-		{"untagged", untagAdd},
+		{"no tagged", tagRemove, lagTagRemove},
+		{"no untagged", untagRemove, lagUntagRemove},
+		{"tagged", tagAdd, lagTagAdd},
+		{"untagged", untagAdd, lagUntagAdd},
 	} {
 		cmds, err := portCommands(step.cmd, step.ports)
 		if err != nil {
 			return "", err
 		}
 		body = append(body, cmds...)
+		body = append(body, lagCommands(step.cmd, step.lags)...)
 	}
 
 	if current != nil && header == fmt.Sprintf("vlan %d", desired.ID) && len(body) == 0 {
 		// Nothing changes in this VLAN; ports may still have been freed
 		// from other ones, though that only happens with untagged adds.
+		// (A LAG's own "tagged lag N" form is unverified on hardware.)
 		return strings.Join(lines, "\n"), nil
 	}
 	lines = append(lines, header)

@@ -32,8 +32,10 @@ resource "fastiron_vlan" "lan" {
 ### Optional
 
 - `name` (String) The VLAN name, 1 to 32 characters without whitespace. When unset the name is left as it is on the switch; a name cannot be removed once set.
+- `tagged_lags` (Set of Number) The ids of the LAGs tagged in the VLAN (`tagged lag N`), as `fastiron_lag`'s `lag_id`. When a LAG gets its first ports, the switch moves their VLAN membership to the LAG.
 - `tagged_ports` (Set of String) The tagged member ports of the VLAN, as `unit/slot/port` such as `1/1/12`. A port may be tagged in many VLANs.
-- `untagged_ports` (Set of String) The untagged member ports of the VLAN, as `unit/slot/port` such as `1/1/4`. A port is untagged in at most one VLAN.
+- `untagged_lags` (Set of Number) The ids of the LAGs untagged in the VLAN (`untagged lag N`). A LAG is untagged in at most one VLAN. When a LAG gets its first ports, the switch moves their VLAN membership to the LAG.
+- `untagged_ports` (Set of String) The untagged member ports of the VLAN, as `unit/slot/port` such as `1/1/4`. A port is untagged in at most one VLAN. A port that joins a LAG leaves this set: the switch moves its membership to the LAG.
 
 ### Read-Only
 

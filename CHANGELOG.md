@@ -13,6 +13,7 @@
 - `fastiron_management_services` resource: switches the telnet server and HTTP/HTTPS web management on and off.
 - `fastiron_user` resource: local users, with the password given as an MD5-crypt hash and read back from `show users`, and the privilege level.
 - `fastiron_manager` resource: the SmartZone / cloud management agent (`manager disable`, `manager registrar`, `manager port-list`).
+- `fastiron_lag` resource: link aggregation groups (static or LACP), and `tagged_lags`/`untagged_lags` on `fastiron_vlan`. A running config with LAG members in a VLAN no longer fails to parse.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.
 - Fix: changing `fastiron_hostname`'s `hostname` failed with "Provider produced inconsistent result after apply" (the id kept its old value in the plan).
 - Fix: a session kept open for reuse was abandoned when Terraform stopped the provider; on the serial console that left the console logged in. The provider now logs out on exit.

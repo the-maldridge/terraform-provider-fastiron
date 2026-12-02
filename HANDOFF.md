@@ -60,6 +60,7 @@ route`).
 | management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Verified on icx00 |
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
+| lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). `tagged lag N`/`untagged lag N` unverified. Not yet run through the provider on hardware |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -67,8 +68,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-14. `lag` (FastIron's trunk; also teach the interface and VLAN parsers
-    about LAGs).
 15. `spanning-tree` (switch-wide and per-port priority).
 16. `data-interfaces` (`fastiron_interfaces` data source).
 17. `enable-password` (verify the provider's `enable_password` path
@@ -225,6 +224,23 @@ port-list change (transcript: every other line answers in ~60ms). The
 console hand run did not show it because 76s had passed between the
 disable and the re-enable. bowden has no command timeout, so the wait
 cannot fail an apply; it is bounded only by the context.
+
+LAGs, by hand on the console (2026-12-02; ended identical to the
+start): `lag NAME static|dynamic|keep-alive id N|auto` (name 1-64
+chars) enters `(config-lag-NAME)#`; an empty LAG prints `lag tfprobe
+static id 10` alone. `ports ethernet 1/1/9 ethernet 1/1/10` answers "LAG
+tfprobe deployed successfully!" and prints ` ports ethe 1/1/9 to
+1/1/10`; the members' VLAN membership moves to the LAG: ` untagged ethe
+1/1/4 to 1/1/8 ethe 1/1/11 lag 10` (this broke the VLAN parser, which
+now reads `lag N`). `no ports ...` answers "Success - Port 1/1/9 is
+disabled automatically to avoid potential loop" per port and "LAG
+tfprobe un-deployed successfully!"; the ports return to the VLAN,
+disabled (an `interface ethernet` block with ` disable`). `no lag NAME
+TYPE id N` on an empty LAG asks nothing. Dynamic LAGs print the same
+(`show lag` adds the LACP key). `primary-port` and `deploy` are taken
+but not in the help; not needed on 08.0.95. Owner's choices: LAG
+membership as separate `tagged_lags`/`untagged_lags` sets; freed ports
+are left disabled with a warning.
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and

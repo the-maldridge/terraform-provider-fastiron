@@ -66,6 +66,8 @@ type emuVLANs struct {
 	ctx int
 	// iface is the port of an "interface ethernet" context, or "".
 	iface string
+	// lag is the name of a "lag" context, or "".
+	lag string
 }
 
 // emuVLAN is a VLAN block of the emulated config.
@@ -95,8 +97,13 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 	case strings.HasPrefix(line, "aaa "), strings.HasPrefix(line, "no aaa "), line == "enable aaa console", line == "no enable aaa console":
 		return emuAAA(rc, line), nil
 	case line == "exit":
-		e.ctx, e.iface = 0, ""
+		e.ctx, e.iface, e.lag = 0, "", ""
 		return rc, nil
+	case strings.HasPrefix(line, "lag "), strings.HasPrefix(line, "no lag "):
+		e.ctx, e.iface = 0, ""
+		return e.lagLine(rc, line)
+	case e.lag != "":
+		return e.lagLine(rc, line)
 	case strings.HasPrefix(line, "interface ethernet "):
 		port, err := client.ParsePortRef(strings.TrimPrefix(line, "interface ethernet "))
 		if err != nil {
@@ -149,16 +156,19 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return emuJoinVLANs(rest, vlans), nil
 	}
 	kw, list, ok := strings.Cut(line, " ethe")
-	if !ok {
+	if ok {
+		list = "ethe" + list
+	} else if kw, list, ok = strings.Cut(line, " lag "); ok {
+		list = "lag " + list
+	} else {
 		return rc, nil
 	}
-	list = "ethe" + list
 	remove := strings.HasPrefix(kw, "no ")
 	kw = strings.TrimPrefix(kw, "no ")
 	if kw != "tagged" && kw != "untagged" {
 		return rc, nil
 	}
-	ports, err := client.ParsePortList(list)
+	ports, err := emuMembers(list)
 	if err != nil {
 		return rc, fmt.Errorf("Invalid input -> %s", list)
 	}
@@ -216,7 +226,7 @@ func emuSplitVLANs(rc string) (map[int]*emuVLAN, []string) {
 			t := strings.TrimSpace(line)
 			kw, list, _ := strings.Cut(t, " ")
 			if kw == "tagged" || kw == "untagged" {
-				ports, _ := client.ParsePortList(list)
+				ports, _ := emuMembers(list)
 				for _, p := range ports {
 					if kw == "tagged" {
 						cur.tagged[p] = true
@@ -265,10 +275,20 @@ func emuJoinVLANs(rest []string, vlans map[int]*emuVLAN) string {
 				continue
 			}
 			ports := make([]string, 0, len(set))
+			var lags []int
 			for p := range set {
+				if n, ok := strings.CutPrefix(p, "lag "); ok {
+					id, _ := strconv.Atoi(n)
+					lags = append(lags, id)
+					continue
+				}
 				ports = append(ports, p)
 			}
 			l, _ := client.FormatPortList(ports)
+			sort.Ints(lags)
+			for _, id := range lags {
+				l = strings.TrimSpace(l + fmt.Sprintf(" lag %d", id))
+			}
 			block = append(block, " "+kw+" "+l+" ")
 		}
 		for _, o := range v.other {
@@ -545,4 +565,154 @@ func emuManager(rc, line string) (string, error) {
 		return rc, nil
 	}
 	return addRootLine(rc, body), nil
+}
+
+// emuMembers reads a VLAN member list into the emulator's member keys:
+// ports as themselves, LAGs as "lag N".
+func emuMembers(list string) ([]string, error) {
+	ports, lags, err := client.ParseMemberList(list)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range lags {
+		ports = append(ports, fmt.Sprintf("lag %d", id))
+	}
+	return ports, nil
+}
+
+var emuLAGRe = regexp.MustCompile(`^(no )?lag (\S+)(?: (static|dynamic) id (\d+))?$`)
+
+// lagLine applies a LAG line as icx00 does: "lag NAME TYPE id N" creates
+// the LAG and enters it, "lag NAME" enters it, "ports ..." adds members
+// (moving their VLAN membership to the LAG), "no ports ..." removes
+// them (they return to the LAG's VLANs, disabled), and "no lag NAME TYPE
+// id N" deletes it.
+func (e *emuVLANs) lagLine(rc, line string) (string, error) {
+	lags, err := client.ParseRunningConfigLAGs(rc)
+	if err != nil {
+		return rc, err
+	}
+	if m := emuLAGRe.FindStringSubmatch(line); m != nil {
+		name := m[2]
+		l, exists := lags[name]
+		switch {
+		case m[1] != "":
+			delete(lags, name)
+			e.lag = ""
+		case m[3] == "" && !exists:
+			return rc, fmt.Errorf("Error - LAG %s does not exist", name)
+		case m[3] != "" && !exists:
+			id, _ := strconv.Atoi(m[4])
+			if _, taken := client.LAGByID(lags, id); taken {
+				return rc, fmt.Errorf("Error - LAG id %d is already in use", id)
+			}
+			lags[name] = client.LAGConfig{Name: name, Type: m[3], ID: id, Ports: []string{}}
+			e.lag = name
+		case m[3] != "" && (l.Type != m[3] || strconv.Itoa(l.ID) != m[4]):
+			return rc, fmt.Errorf("Error - LAG %s exists with other settings", name)
+		default:
+			e.lag = name
+		}
+		return emuRenderLAGs(rc, lags), nil
+	}
+	remove := strings.HasPrefix(line, "no ports ")
+	list, ok := strings.CutPrefix(strings.TrimPrefix(line, "no "), "ports ")
+	if !ok {
+		return rc, nil
+	}
+	ports, err := client.ParsePortList(list)
+	if err != nil {
+		return rc, fmt.Errorf("Invalid input -> %s", list)
+	}
+	l := lags[e.lag]
+	key := fmt.Sprintf("lag %d", l.ID)
+	vlans, rest := emuSplitVLANs(rc)
+	if remove {
+		// The second result of PortDiff is what stays: the members not
+		// being removed.
+		_, kept := client.PortDiff(l.Ports, ports)
+		l.Ports = kept
+		left := len(l.Ports) > 0
+		for _, v := range vlans {
+			for _, set := range []map[string]bool{v.tagged, v.untagged} {
+				if set[key] {
+					for _, p := range ports {
+						set[p] = true
+					}
+					if !left {
+						delete(set, key)
+					}
+				}
+			}
+		}
+		lags[e.lag] = l
+		rc = emuRenderLAGs(emuJoinVLANs(rest, vlans), lags)
+		for _, p := range ports {
+			rc = emuInterface(rc, p, "disable")
+		}
+		return rc, nil
+	}
+	for _, v := range vlans {
+		for _, set := range []map[string]bool{v.tagged, v.untagged} {
+			moved := false
+			for _, p := range ports {
+				if set[p] {
+					delete(set, p)
+					moved = true
+				}
+			}
+			if moved {
+				set[key] = true
+			}
+		}
+	}
+	l.Ports = append(append([]string{}, l.Ports...), ports...)
+	client.SortPorts(l.Ports)
+	lags[e.lag] = l
+	return emuRenderLAGs(emuJoinVLANs(rest, vlans), lags), nil
+}
+
+// emuRenderLAGs replaces the LAG blocks of rc with lags, placed before
+// the first VLAN block as on icx00.
+func emuRenderLAGs(rc string, lags map[string]client.LAGConfig) string {
+	var kept []string
+	in := false
+	for _, line := range strings.SplitAfter(rc, "\n") {
+		t := strings.TrimRight(line, "\r\n")
+		switch {
+		case strings.HasPrefix(t, "lag "):
+			in = true
+			continue
+		case in && (strings.HasPrefix(t, " ") || t == "!"):
+			if t == "!" {
+				in = false
+			}
+			continue
+		}
+		in = false
+		kept = append(kept, line)
+	}
+	names := make([]string, 0, len(lags))
+	for n := range lags {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, j int) bool { return lags[names[i]].ID < lags[names[j]].ID })
+	var block string
+	for _, n := range names {
+		l := lags[n]
+		block += fmt.Sprintf("lag %s %s id %d\n", l.Name, l.Type, l.ID)
+		if len(l.Ports) > 0 {
+			ps, _ := client.FormatPortList(l.Ports)
+			block += " ports " + ps + " \n"
+		}
+		block += "!\n"
+	}
+	out := strings.Join(kept, "")
+	if block == "" {
+		return out
+	}
+	if i := strings.Index(out, "\nvlan "); i >= 0 {
+		return out[:i+1] + block + out[i+1:]
+	}
+	return addRootLine(out, strings.TrimSuffix(block, "\n"))
 }
