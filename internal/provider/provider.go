@@ -210,7 +210,9 @@ func (p *fastironProvider) Configure(ctx context.Context, req provider.Configure
 }
 
 func (p *fastironProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{}
+	return []func() resource.Resource{
+		NewHostnameResource,
+	}
 }
 
 func (p *fastironProvider) DataSources(context.Context) []func() datasource.DataSource {
