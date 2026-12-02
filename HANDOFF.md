@@ -60,7 +60,7 @@ route`).
 | management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Verified on icx00 |
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
-| lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). `tagged lag N`/`untagged lag N` unverified. Not yet run through the provider on hardware |
+| lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -240,7 +240,20 @@ TYPE id N` on an empty LAG asks nothing. Dynamic LAGs print the same
 (`show lag` adds the LACP key). `primary-port` and `deploy` are taken
 but not in the help; not needed on 08.0.95. Owner's choices: LAG
 membership as separate `tagged_lags`/`untagged_lags` sets; freed ports
-are left disabled with a warning.
+are left disabled with a warning. Through the provider over SSH, on 1/1/9-10 (ended identical to the
+start): a dynamic LAG with VLAN 10 `untagged_lags` and VLAN 25
+`tagged_lags` referring to it (`tagged lag 10` taken); the LAG moved to
+untagged VLAN 25 and back (`no untagged lag 10` frees it from the other
+VLAN first, both ways); `no tagged lag 10`; then the LAG removed in the
+same apply as VLAN 10's reference to it. Terraform deleted the LAG
+before updating the VLAN: the switch put 1/1/9-10 back in VLAN 10
+(disabled, with the warning) and the VLAN update's live diff then took
+them out as configured, so either order converges. Two
+`fastiron_interface` resources with `enabled = true` re-enabled them.
+Each step ended with a clean plan. The first try failed in validation
+("Value Conversion Error") because a set holding
+`[fastiron_lag.x.lag_id]` is known while its element is not; fixed for
+the LAG and port sets, with a test.
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and

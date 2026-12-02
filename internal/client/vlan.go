@@ -313,7 +313,6 @@ func BuildVLANConfig(current *VLANConfig, desired VLANConfig, others map[int]VLA
 	if current != nil && header == fmt.Sprintf("vlan %d", desired.ID) && len(body) == 0 {
 		// Nothing changes in this VLAN; ports may still have been freed
 		// from other ones, though that only happens with untagged adds.
-		// (A LAG's own "tagged lag N" form is unverified on hardware.)
 		return strings.Join(lines, "\n"), nil
 	}
 	lines = append(lines, header)
