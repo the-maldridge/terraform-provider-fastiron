@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,12 +24,14 @@ import (
 // already a member of VLAN 999"), "no vlan N" asks no question, and the
 // default VLAN lets go of a port without being asked (both checked on
 // icx00). That a port already a member of the same VLAN is refused the
-// same way is a guess.
+// same way is a guess. "management-vlan" marks the VLAN of the context;
+// whether the mark leaves the VLAN that had it is set by
+// f.managementMoves, because that is not verified either.
 func emulate(f *fakeSwitch, ignore ...string) {
 	f.onConfigErr = func(input string) error {
 		rc := f.shows["show running-config"]
 		defer func() { f.shows["show running-config"] = rc }()
-		e := &emuVLANs{}
+		e := &emuVLANs{managementMoves: f.managementMoves}
 		for _, line := range strings.Split(input, "\n") {
 			skip := false
 			for _, ig := range ignore {
@@ -56,7 +59,8 @@ var (
 // emuVLANs is the state of one emulated session: the VLAN context the
 // session is in.
 type emuVLANs struct {
-	ctx int
+	ctx             int
+	managementMoves bool
 }
 
 // emuVLAN is a VLAN block of the emulated config.
@@ -107,6 +111,19 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 	}
 	if e.ctx == 0 {
 		return rc, nil
+	}
+	if line == "management-vlan" || line == "no management-vlan" {
+		vlans, rest := emuSplitVLANs(rc)
+		for id, v := range vlans {
+			if id == e.ctx || (line == "management-vlan" && e.managementMoves) {
+				v.other = slices.DeleteFunc(v.other, func(o string) bool { return o == "management-vlan" })
+			}
+		}
+		if line == "management-vlan" {
+			v := vlans[e.ctx]
+			v.other = append([]string{"management-vlan"}, v.other...)
+		}
+		return emuJoinVLANs(rest, vlans), nil
 	}
 	kw, list, ok := strings.Cut(line, " ethe")
 	if !ok {

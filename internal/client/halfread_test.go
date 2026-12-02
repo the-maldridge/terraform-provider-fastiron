@@ -17,10 +17,11 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		cfg   string
 		line  string
 	}{
-		"hostname":      {hostname, "hostname\nend\n", "hostname"},
-		"vlan header":   {vlans, "vlan x by port\nend\n", "vlan x by port"},
-		"vlan tagged":   {vlans, "vlan 10 by port\n tagged\nend\n", "tagged"},
-		"vlan untagged": {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
+		"hostname":        {hostname, "hostname\nend\n", "hostname"},
+		"vlan header":     {vlans, "vlan x by port\nend\n", "vlan x by port"},
+		"vlan tagged":     {vlans, "vlan 10 by port\n tagged\nend\n", "tagged"},
+		"vlan untagged":   {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
+		"management-vlan": {vlans, "vlan 30 by port\n management-vlan 30\nend\n", "management-vlan 30"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

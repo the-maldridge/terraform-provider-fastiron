@@ -78,6 +78,8 @@ func ParseRunningConfigVLANs(output string) (map[int]VLANConfig, error) {
 		switch {
 		case trimmed == "management-vlan":
 			cur.Management = true
+		case strings.HasPrefix(trimmed, "management-vlan"):
+			return nil, halfRead(line)
 		case trimmed == "tagged" || trimmed == "untagged":
 			return nil, halfRead(line)
 		case strings.HasPrefix(trimmed, "tagged "), strings.HasPrefix(trimmed, "untagged "):
@@ -268,4 +270,33 @@ func portCommands(cmd string, ports []string) ([]string, error) {
 // VLAN unless they are untagged elsewhere.
 func BuildVLANDelete(id int) string {
 	return fmt.Sprintf("no vlan %d", id)
+}
+
+// ManagementVLAN returns the id of the VLAN marked "management-vlan" in
+// vlans, or 0 when none is. The switch has at most one; more than one is
+// an error rather than a guess at which counts.
+func ManagementVLAN(vlans map[int]VLANConfig) (int, error) {
+	found := 0
+	for id, v := range vlans {
+		if !v.Management {
+			continue
+		}
+		if found != 0 {
+			a, b := min(found, id), max(found, id)
+			return 0, fmt.Errorf("fastiron: VLANs %d and %d are both marked management-vlan", a, b)
+		}
+		found = id
+	}
+	return found, nil
+}
+
+// BuildManagementVLANConfig returns the configuration that marks VLAN id
+// as the management VLAN, or, with set false, unmarks it. The VLAN must
+// exist: "vlan N" would create it.
+func BuildManagementVLANConfig(id int, set bool) string {
+	cmd := "management-vlan"
+	if !set {
+		cmd = "no " + cmd
+	}
+	return fmt.Sprintf("vlan %d\n%s\nexit", id, cmd)
 }

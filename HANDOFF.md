@@ -51,17 +51,15 @@ route`).
 | data-version | `fastiron_version` data source |
 | hostname | `fastiron_hostname` (`hostname X`; delete is `no hostname`, read back) |
 | port-ref | `unit/slot/port` parsing/formatting, `ParsePortList`/`FormatPortList`, `portType` set element type, `portSetAttribute` |
-| vlan | `fastiron_vlan` (`vlan_id`, `name`, `tagged_ports`, `untagged_ports`) |
+| vlan | `fastiron_vlan` (`vlan_id`, `name`, `tagged_ports`, `untagged_ports`); verified on icx00 |
+| send-config-log | debug log of every config sent, password arguments redacted |
+| management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; marks the new VLAN, then unmarks the old one if it is still marked; delete is `no management-vlan`, read back. Not yet run on hardware |
 
-`make fmt vet test` passes. `make docs` regenerates `docs/` (needs
+`make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
 `tfplugindocs` on PATH; do not hand-edit `docs/`).
 
 ## Next segments (see PLAN.md section 5)
 
-7. `management-vlan`: singleton pointing at a VLAN id. The VLAN parser
-   already reads `management-vlan` into `VLANConfig.Management`. The
-   `default-gateway ... dynamic` line inside the block is DHCP-learned;
-   ignore it.
 8. `interface`: `fastiron_interface`, start with `dhcp snooping trust`.
 9. `dhcp-snooping`: `ip dhcp snooping vlan 10 15 25`. `show ip dhcp
    snooping vlan N` is recorded (trusted/untrusted ports).
@@ -134,6 +132,11 @@ off; the running config was left identical to where it started.
 - The enable password prompt text (`password:` guess).
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
+- `management-vlan` on a second VLAN: does the mark move by itself, or
+  stay on both, or is it refused? The resource handles the first two;
+  the emulator's `managementMoves` models either. Testing it on icx00
+  risks the management path (VLAN 30, over 1/3/1, the only link up), so
+  agree a plan with the owner first. `no management-vlan` likewise.
 
 ## Hardware access from the bastion machine
 

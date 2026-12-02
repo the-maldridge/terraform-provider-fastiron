@@ -232,3 +232,32 @@ func TestFormatPortListLines(t *testing.T) {
 		t.Fatalf("FormatPortListLines = %q, want %q", got, want)
 	}
 }
+
+func TestManagementVLAN(t *testing.T) {
+	vlans, err := ParseRunningConfigVLANs(fixtureConfig(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ManagementVLAN(vlans); err != nil || got != 30 {
+		t.Fatalf("ManagementVLAN(icx00) = %d, %v; want 30", got, err)
+	}
+
+	none := map[int]VLANConfig{1: {ID: 1}, 10: {ID: 10}}
+	if got, err := ManagementVLAN(none); err != nil || got != 0 {
+		t.Fatalf("ManagementVLAN(none) = %d, %v; want 0", got, err)
+	}
+
+	two := map[int]VLANConfig{10: {ID: 10, Management: true}, 30: {ID: 30, Management: true}}
+	if _, err := ManagementVLAN(two); err == nil || !strings.Contains(err.Error(), "10 and 30") {
+		t.Fatalf("ManagementVLAN(two) err = %v, want one naming VLANs 10 and 30", err)
+	}
+}
+
+func TestBuildManagementVLANConfig(t *testing.T) {
+	if got, want := BuildManagementVLANConfig(30, true), "vlan 30\nmanagement-vlan\nexit"; got != want {
+		t.Fatalf("set = %q, want %q", got, want)
+	}
+	if got, want := BuildManagementVLANConfig(30, false), "vlan 30\nno management-vlan\nexit"; got != want {
+		t.Fatalf("unset = %q, want %q", got, want)
+	}
+}

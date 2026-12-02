@@ -213,6 +213,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 	return []func() resource.Resource{
 		NewHostnameResource,
 		NewVLANResource,
+		NewManagementVLANResource,
 	}
 }
 
