@@ -24,6 +24,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		"vlan untagged":       {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
 		"interface header":    {ifaces, "interface ethernet 1/3\nend\n", "interface ethernet 1/3"},
 		"interface port-name": {ifaces, "interface ethernet 1/3/1\n port-name\nend\n", "port-name"},
+		"interface speed":     {ifaces, "interface ethernet 1/3/2\n speed-duplex\nend\n", "speed-duplex"},
 		"interface dhcp":      {ifaces, "interface ethernet 1/3/1\n dhcp snooping tr\nend\n", "dhcp snooping tr"},
 		"management-vlan":     {vlans, "vlan 30 by port\n management-vlan 30\nend\n", "management-vlan 30"},
 	}

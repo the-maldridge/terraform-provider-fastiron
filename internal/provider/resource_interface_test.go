@@ -33,6 +33,7 @@ func ifaceConfig(port string, name *string, enabled, trust *bool) map[string]tft
 		"name":                tftypes.NewValue(tftypes.String, nil),
 		"enabled":             tftypes.NewValue(tftypes.Bool, nil),
 		"dhcp_snooping_trust": tftypes.NewValue(tftypes.Bool, nil),
+		"speed":               tftypes.NewValue(tftypes.String, nil),
 	}
 	if name != nil {
 		v["name"] = tfString(*name)
@@ -51,6 +52,7 @@ func ifaceState(port, name string, enabled, trust bool) map[string]tftypes.Value
 	return map[string]tftypes.Value{
 		"id": tfString(port), "port": tfString(port), "name": tfString(name),
 		"enabled": tfBool(enabled), "dhcp_snooping_trust": tfBool(trust),
+		"speed": tftypes.NewValue(tftypes.String, nil),
 	}
 }
 
@@ -167,5 +169,34 @@ func TestInterfaceResourceImport(t *testing.T) {
 	st := ts.attrs(ot, resp.ImportedResources[0].State)
 	if asString(t, st["id"]) != "1/3/1" || asString(t, st["port"]) != "1/3/1" {
 		t.Fatalf("imported %v", st)
+	}
+}
+
+// An SFP+ port forced to 1G, then back to its default.
+func TestInterfaceResourceSpeed(t *testing.T) {
+	f := fixtureSwitch(t)
+	emulate(f)
+	ts := newTestServer(t, f)
+	ot := ts.resourceType("fastiron_interface")
+	cfg := ifaceConfig("1/3/2", nil, nil, nil)
+	cfg["speed"] = tfString("1000-full")
+	got := ts.planApply("fastiron_interface", ts.null(ot), ts.object(ot, cfg))
+	if want := "interface ethernet 1/3/2\nspeed-duplex 1000-full\nexit"; strings.Join(f.config, "|") != want {
+		t.Fatalf("sent %q, want %q", f.config, want)
+	}
+	if asString(t, got["speed"]) != "1000-full" || interfaceOf(t, f, "1/3/2").Speed != "1000-full" {
+		t.Fatalf("state %v, switch %+v", got, interfaceOf(t, f, "1/3/2"))
+	}
+	if r := ts.read("fastiron_interface", got); asString(t, r["speed"]) != "1000-full" {
+		t.Fatalf("read back %v", r)
+	}
+
+	f.config = nil
+	got = ts.planApply("fastiron_interface", ts.object(ot, got), ts.object(ot, ifaceConfig("1/3/2", nil, nil, nil)))
+	if want := "interface ethernet 1/3/2\nno speed-duplex 1000-full\nexit"; strings.Join(f.config, "|") != want {
+		t.Fatalf("sent %q, want %q", f.config, want)
+	}
+	if !got["speed"].IsNull() || interfaceOf(t, f, "1/3/2").Speed != "" {
+		t.Fatalf("state %v, switch %+v; want the default", got, interfaceOf(t, f, "1/3/2"))
 	}
 }

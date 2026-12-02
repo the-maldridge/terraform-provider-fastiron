@@ -27,7 +27,7 @@ func TestParseRunningConfigInterfacesForms(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]InterfaceConfig{
-		"1/1/4": {Port: "1/1/4", Name: "Uplink to core", Disabled: true},
+		"1/1/4": {Port: "1/1/4", Name: "Uplink to core", Disabled: true, Speed: "1000-full"},
 		"1/1/5": {Port: "1/1/5", DHCPSnoopingTrust: true},
 		"1/1/6": {Port: "1/1/6"},
 	}
@@ -55,6 +55,9 @@ func TestBuildInterfaceConfig(t *testing.T) {
 		"enable":      {InterfaceConfig{Port: p, Disabled: true}, InterfaceConfig{Port: p}, "interface ethernet 1/1/4\nenable\nexit"},
 		"trust":       {InterfaceConfig{Port: p}, InterfaceConfig{Port: p, DHCPSnoopingTrust: true}, "interface ethernet 1/1/4\ndhcp snooping trust\nexit"},
 		"untrust":     {InterfaceConfig{Port: p, DHCPSnoopingTrust: true}, InterfaceConfig{Port: p}, "interface ethernet 1/1/4\nno dhcp snooping trust\nexit"},
+		"speed":       {InterfaceConfig{Port: p}, InterfaceConfig{Port: p, Speed: "1000-full"}, "interface ethernet 1/1/4\nspeed-duplex 1000-full\nexit"},
+		"respeed":     {InterfaceConfig{Port: p, Speed: "100-full"}, InterfaceConfig{Port: p, Speed: "1000-full"}, "interface ethernet 1/1/4\nspeed-duplex 1000-full\nexit"},
+		"unspeed":     {InterfaceConfig{Port: p, Speed: "1000-full"}, InterfaceConfig{Port: p}, "interface ethernet 1/1/4\nno speed-duplex 1000-full\nexit"},
 		"all": {
 			InterfaceConfig{Port: p},
 			InterfaceConfig{Port: p, Name: "x", Disabled: true, DHCPSnoopingTrust: true},

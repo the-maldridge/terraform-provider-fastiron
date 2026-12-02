@@ -155,6 +155,10 @@ ethernet` then says `is disabled` and `Port name is tf test`.
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
 - Interface: the port-name length limit (64 assumed).
+- Interface speed: how `speed-duplex 1000-full` prints, and whether
+  `no speed-duplex <value>` returns the port to its default
+  (`optic-based` on SFP+, `auto` on copper; neither prints a line).
+  `speed-duplex ?` lists the same values on 1G and 10G ports.
 
 ## Hardware access from the bastion machine
 

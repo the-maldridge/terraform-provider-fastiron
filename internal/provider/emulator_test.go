@@ -291,7 +291,8 @@ func addRootLine(rc, line string) string {
 }
 
 // emuInterface applies one line of an "interface ethernet" context to
-// the port's block: port-name, disable/enable and dhcp snooping trust.
+// the port's block: port-name, disable/enable, speed-duplex and dhcp
+// snooping trust.
 // The block lists port-name, disable, then the rest, and disappears
 // when nothing is left in it, as on icx00.
 func emuInterface(rc, port, line string) string {
@@ -330,6 +331,15 @@ func emuInterface(rc, port, line string) string {
 		}
 	case line == "enable":
 		drop(func(l string) bool { return l == "disable" })
+	case strings.HasPrefix(line, "speed-duplex "):
+		drop(func(l string) bool { return strings.HasPrefix(l, "speed-duplex ") })
+		i := 0
+		for i < len(body) && (strings.HasPrefix(body[i], "port-name ") || body[i] == "disable") {
+			i++
+		}
+		body = slices.Insert(body, i, line)
+	case strings.HasPrefix(line, "no speed-duplex "):
+		drop(func(l string) bool { return l == strings.TrimPrefix(line, "no ") })
 	case line == "dhcp snooping trust":
 		if !slices.Contains(body, line) {
 			body = append(body, line)

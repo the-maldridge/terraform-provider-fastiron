@@ -10,3 +10,9 @@ resource "fastiron_interface" "spare" {
   port    = "1/1/11"
   enabled = false
 }
+
+# An SFP+ port with a 1G optic.
+resource "fastiron_interface" "sfp_1g" {
+  port  = "1/3/2"
+  speed = "1000-full"
+}

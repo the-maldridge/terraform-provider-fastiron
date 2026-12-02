@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -33,6 +36,7 @@ type interfaceModel struct {
 	Name              types.String `tfsdk:"name"`
 	Enabled           types.Bool   `tfsdk:"enabled"`
 	DHCPSnoopingTrust types.Bool   `tfsdk:"dhcp_snooping_trust"`
+	Speed             types.String `tfsdk:"speed"`
 }
 
 // NewInterfaceResource returns the fastiron_interface resource.
@@ -101,6 +105,15 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Computed:    true,
 				Default:     booldefault.StaticBool(true),
 				Description: "Whether the port is enabled; false is `disable`. Defaults to true.",
+			},
+			"speed": schema.StringAttribute{
+				Optional: true,
+				Description: "Forces the port's speed and duplex (`speed-duplex`), such as `1000-full` to run an SFP+ port at 1G. " +
+					"One of `" + strings.Join(client.Speeds, "`, `") + "`; the switch refuses a value the port cannot do. " +
+					"Unset means the port's default, which `speed-duplex` calls `auto` on copper ports and `optic` (set by the optic) on SFP+ ports.",
+				Validators: []validator.String{
+					stringvalidator.OneOf(client.Speeds...),
+				},
 			},
 			"dhcp_snooping_trust": schema.BoolAttribute{
 				Optional:    true,
@@ -180,6 +193,7 @@ func desiredInterface(m *interfaceModel) (client.InterfaceConfig, error) {
 		Name:              m.Name.ValueString(),
 		Disabled:          !m.Enabled.ValueBool(),
 		DHCPSnoopingTrust: m.DHCPSnoopingTrust.ValueBool(),
+		Speed:             m.Speed.ValueString(),
 	}, nil
 }
 
@@ -246,6 +260,10 @@ func (r *interfaceResource) Read(ctx context.Context, req resource.ReadRequest, 
 	m.Name = types.StringValue(got.Name)
 	m.Enabled = types.BoolValue(!got.Disabled)
 	m.DHCPSnoopingTrust = types.BoolValue(got.DHCPSnoopingTrust)
+	m.Speed = types.StringNull()
+	if got.Speed != "" {
+		m.Speed = types.StringValue(got.Speed)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 

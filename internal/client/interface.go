@@ -18,6 +18,23 @@ type InterfaceConfig struct {
 	Disabled bool
 	// DHCPSnoopingTrust is set by a "dhcp snooping trust" line.
 	DHCPSnoopingTrust bool
+	// Speed is the forced speed and duplex ("speed-duplex 1000-full"),
+	// "" for the port's default: autonegotiation on copper ports,
+	// "optic-based" on SFP+ ports. Neither default prints a line.
+	Speed string
+}
+
+// Speeds are the forced values of "speed-duplex", as icx00 lists them
+// ("speed-duplex ?") on both its 1G and 10G ports. The firmware lists
+// the same values everywhere, so a port may refuse one. "auto" and
+// "optic", the defaults, are left out: see InterfaceConfig.Speed.
+var Speeds = []string{
+	"10-full", "10-half", "100-full", "100-half",
+	"1000-full", "1000-full-master", "1000-full-slave",
+	"2500-full", "2500-full-master", "2500-full-slave",
+	"5g-full", "5g-full-master", "5g-full-slave",
+	"10g-full", "10g-full-master", "10g-full-slave",
+	"40g-full", "100g-full",
 }
 
 // ParseRunningConfigInterfaces parses the `interface ethernet <port>`
@@ -68,6 +85,10 @@ func ParseRunningConfigInterfaces(output string) (map[string]InterfaceConfig, er
 			cur.Name = strings.TrimPrefix(trimmed, "port-name ")
 		case strings.HasPrefix(trimmed, "port-name"):
 			return nil, halfRead(line)
+		case strings.HasPrefix(trimmed, "speed-duplex "):
+			cur.Speed = strings.TrimPrefix(trimmed, "speed-duplex ")
+		case strings.HasPrefix(trimmed, "speed-duplex"):
+			return nil, halfRead(line)
 		}
 	}
 	flush()
@@ -92,6 +113,13 @@ func BuildInterfaceConfig(current, desired InterfaceConfig) string {
 			lines = append(lines, "disable")
 		} else {
 			lines = append(lines, "enable")
+		}
+	}
+	if desired.Speed != current.Speed {
+		if desired.Speed == "" {
+			lines = append(lines, "no speed-duplex "+current.Speed)
+		} else {
+			lines = append(lines, "speed-duplex "+desired.Speed)
 		}
 	}
 	if desired.DHCPSnoopingTrust != current.DHCPSnoopingTrust {
