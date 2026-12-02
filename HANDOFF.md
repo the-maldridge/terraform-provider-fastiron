@@ -54,7 +54,7 @@ route`).
 | vlan | `fastiron_vlan` (`vlan_id`, `name`, `tagged_ports`, `untagged_ports`); verified on icx00 |
 | send-config-log | debug log of every config sent, password arguments redacted |
 | serial-console | `serial_device`/`serial_baud` (provider), `FASTIRON_SERIAL_DEVICE` (collector): sessions over the console, with in-band login. Recorded as `fixtures/fastiron_icx00_console/` (domain and `show users` hash scrubbed). Fixed the user exec prompt matching `Invalid input ->` |
-| interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. `port-name`/`disable` forms not yet seen on hardware |
+| interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. Verified on icx00 (1/1/11) |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -139,6 +139,13 @@ permission; ended identical to the start):
   gateway shows as a global `ip default-gateway 172.16.34.1 dynamic`.
 - `no management-vlan` asks nothing.
 
+Interface, over SSH on 1/1/11 (2026-12-02; ended identical to the
+start): the block prints ` port-name tf test` (spaces kept), ` disable`,
+` dhcp snooping trust`, in that order; `port-name X` replaces a name;
+`no port-name` (no argument), `enable` and `no dhcp snooping trust`
+undo them, and the block disappears when empty. `show interfaces
+ethernet` then says `is disabled` and `Port name is tf test`.
+
 ## Unverified (needs hardware, ask first)
 
 - Adding a port to a VLAN it is already tagged in (assumed refused).
@@ -147,10 +154,7 @@ permission; ended identical to the start):
 - The enable password prompt text (`password:` guess).
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
-- Interface: how `port-name X` and `disable` print in running-config,
-  `no port-name` without an argument, `enable` to undo `disable`, the
-  port-name length limit (64 assumed), and that a block disappears when
-  its last line goes.
+- Interface: the port-name length limit (64 assumed).
 
 ## Hardware access from the bastion machine
 

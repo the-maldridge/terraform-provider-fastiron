@@ -293,8 +293,7 @@ func addRootLine(rc, line string) string {
 // emuInterface applies one line of an "interface ethernet" context to
 // the port's block: port-name, disable/enable and dhcp snooping trust.
 // The block lists port-name, disable, then the rest, and disappears
-// when nothing is left in it (assumed: icx00 shows a block only for
-// ports with settings).
+// when nothing is left in it, as on icx00.
 func emuInterface(rc, port, line string) string {
 	header := "interface ethernet " + port
 	lines := strings.Split(rc, "\n")
