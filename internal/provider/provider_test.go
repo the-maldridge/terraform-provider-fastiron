@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"github.com/the-maldridge/terraform-provider-fastiron/internal/client"
 	"os"
 	"strings"
 	"testing"
@@ -70,7 +71,16 @@ func TestConfigValidate(t *testing.T) {
 		"missing host": {
 			cfg:     Config{Username: "admin", Password: "secret"},
 			wantErr: true,
-			errMsg:  "host must be set",
+			errMsg:  "host (or serial_device, for the console) must be set",
+		},
+		"serial": {
+			cfg:     Config{SerialDevice: "/dev/ttyUSB0", Username: "admin", Password: "secret"},
+			wantErr: false,
+		},
+		"host and serial": {
+			cfg:     Config{Host: "10.0.0.1", SerialDevice: "/dev/ttyUSB0", Username: "admin", Password: "secret"},
+			wantErr: true,
+			errMsg:  "set one",
 		},
 		"missing username": {
 			cfg:     Config{Host: "10.0.0.1", Password: "secret"},
@@ -135,6 +145,8 @@ func TestConfigureIdleTimeout(t *testing.T) {
 				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
 				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
 				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
+				"serial_device":        tftypes.NewValue(tftypes.String, nil),
+				"serial_baud":          tftypes.NewValue(tftypes.Number, nil),
 			}
 			if tc.config != nil {
 				vals["session_idle_timeout"] = tftypes.NewValue(tftypes.String, *tc.config)
@@ -185,6 +197,8 @@ func TestConfigureSaveConfig(t *testing.T) {
 				save = tftypes.NewValue(tftypes.Bool, *tc.config)
 			}
 			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
+				"serial_device":        tftypes.NewValue(tftypes.String, nil),
+				"serial_baud":          tftypes.NewValue(tftypes.Number, nil),
 				"host":                 tftypes.NewValue(tftypes.String, "h"),
 				"username":             tftypes.NewValue(tftypes.String, "u"),
 				"password":             tftypes.NewValue(tftypes.String, "p"),
@@ -237,6 +251,8 @@ func TestConfigureLegacySSH(t *testing.T) {
 				legacy = tftypes.NewValue(tftypes.Bool, *tc.config)
 			}
 			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
+				"serial_device":        tftypes.NewValue(tftypes.String, nil),
+				"serial_baud":          tftypes.NewValue(tftypes.Number, nil),
 				"host":                 tftypes.NewValue(tftypes.String, "h"),
 				"username":             tftypes.NewValue(tftypes.String, "u"),
 				"password":             tftypes.NewValue(tftypes.String, "p"),
@@ -310,5 +326,62 @@ func TestVersionDataSourceRead(t *testing.T) {
 	}
 	if n := f.count("show version"); n != 1 {
 		t.Errorf("show version ran %d times, want 1", n)
+	}
+}
+
+func TestConfigureSerial(t *testing.T) {
+	tests := map[string]struct {
+		baud    any // nil, or an int64 configured
+		env     string
+		want    int
+		wantErr string
+	}{
+		"default":          {want: 0},
+		"configured":       {baud: int64(115200), want: 115200},
+		"from env":         {env: "19200", want: 19200},
+		"config beats env": {baud: int64(38400), env: "19200", want: 38400},
+		"invalid env":      {env: "fast", wantErr: "FASTIRON_SERIAL_BAUD must be a positive number"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("FASTIRON_SERIAL_BAUD", tc.env)
+			t.Setenv("FASTIRON_HOST", "")
+			ctx := context.Background()
+			p := &fastironProvider{}
+			var sresp provider.SchemaResponse
+			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
+			typ := sresp.Schema.Type().TerraformType(ctx)
+			baud := tftypes.NewValue(tftypes.Number, nil)
+			if tc.baud != nil {
+				baud = tftypes.NewValue(tftypes.Number, tc.baud)
+			}
+			vals := map[string]tftypes.Value{
+				"host":                 tftypes.NewValue(tftypes.String, nil),
+				"serial_device":        tftypes.NewValue(tftypes.String, "/dev/ttyUSB0"),
+				"serial_baud":          baud,
+				"username":             tftypes.NewValue(tftypes.String, "u"),
+				"password":             tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":      tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
+				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
+			}
+			req := provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: tftypes.NewValue(typ, vals)}}
+			var resp provider.ConfigureResponse
+			p.Configure(ctx, req, &resp)
+			if tc.wantErr != "" {
+				if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantErr) {
+					t.Fatalf("diagnostics = %v, want error containing %q", resp.Diagnostics, tc.wantErr)
+				}
+				return
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics = %v", resp.Diagnostics)
+			}
+			cfg := resp.ResourceData.(*Config)
+			if cfg.SerialDevice != "/dev/ttyUSB0" || cfg.SerialBaud != tc.want || transport(cfg) != client.TransportSerial {
+				t.Fatalf("cfg = %+v, want serial at %d", cfg, tc.want)
+			}
+		})
 	}
 }

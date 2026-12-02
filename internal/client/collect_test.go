@@ -20,12 +20,25 @@ const fixtureDir = "../../fixtures/fastiron_icx00/"
 // naming the section.
 func TestFixtureReplay(t *testing.T) {
 	for _, ch := range chunkings {
-		t.Run(ch.name, func(t *testing.T) { testFixtureReplay(t, ch.c) })
+		t.Run(ch.name, func(t *testing.T) { testFixtureReplay(t, fixtureDir, "SSH@icx00", ch.c) })
 	}
 }
 
-func testFixtureReplay(t *testing.T, c transcript.Chunking) {
-	cl, err := NewFromFixture(fixtureDir+"session.transcript", c)
+// consoleFixtureDir is the same switch recorded by cmd/collect over its
+// serial console (9600 8N1), from a console left at "Please Enter Login
+// Name:", with the domain name and the password hash in "show users"
+// replaced. The console prints one character per read, so this replay
+// also covers prompts and failures that arrive in pieces.
+const consoleFixtureDir = "../../fixtures/fastiron_icx00_console/"
+
+func TestConsoleFixtureReplay(t *testing.T) {
+	for _, ch := range chunkings {
+		t.Run(ch.name, func(t *testing.T) { testFixtureReplay(t, consoleFixtureDir, "icx00", ch.c) })
+	}
+}
+
+func testFixtureReplay(t *testing.T, dir, prompt string, c transcript.Chunking) {
+	cl, err := NewFromFixture(dir+"session.transcript", c)
 	if err != nil {
 		t.Fatalf("NewFromFixture: %v", err)
 	}
@@ -45,7 +58,7 @@ func testFixtureReplay(t *testing.T, c transcript.Chunking) {
 
 	want := map[string][]string{
 		"show_version.txt":             {"08.0.95rT211", "ICX7150-C12-POE"},
-		"prompts.log":                  {`privileged_exec: "SSH@icx00#"`, `configuration: "SSH@icx00(config)#"`},
+		"prompts.log":                  {`privileged_exec: "` + prompt + `#"`, `configuration: "` + prompt + `(config)#"`},
 		"errors.log":                   {"Invalid input -> badcommand123", "Incomplete command.", "Error - Invalid vlan 99999"},
 		"running_config.cfg":           {"hostname icx00", "vlan 10 name LAN by port"},
 		"shows/show_vlan.txt":          {"PORT-VLAN 10, Name LAN"},

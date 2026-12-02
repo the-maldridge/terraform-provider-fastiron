@@ -1,0 +1,11 @@
+Total PORT-VLAN entries: 6
+Maximum PORT-VLAN entries: 1024
+
+Legend: [Stk=Stack-Id, S=Slot]
+
+PORT-VLAN 1, Name DEFAULT-VLAN, Priority level0, On
+ Untagged Ports: (U1/M1)   1   2   3 
+ Untagged Ports: (U1/M3)   1   2 
+   Tagged Ports: None
+ Mac-Vlan Ports: None
+     Monitoring: Disabled

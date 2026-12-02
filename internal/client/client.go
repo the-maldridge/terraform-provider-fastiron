@@ -21,6 +21,7 @@ import (
 	"github.com/the-maldridge/bowden/transcript"
 	"github.com/the-maldridge/bowden/transport"
 	bexec "github.com/the-maldridge/bowden/transport/exec"
+	bserial "github.com/the-maldridge/bowden/transport/serial"
 	bssh "github.com/the-maldridge/bowden/transport/ssh"
 )
 
@@ -34,7 +35,15 @@ const (
 	// ~/.ssh/config, keys and known_hosts. A program that uses it with a
 	// password must call exec.AskpassMain first thing in main.
 	TransportExec = "exec"
+	// TransportSerial is the switch's serial console, at
+	// Config.SerialDevice. The login happens in the session, at the
+	// console's "Please Enter Login Name:" prompt.
+	TransportSerial = "serial"
 )
+
+// DefaultBaud is the console speed of ICX switches out of the box
+// (9600 8N1, as icx00's console is set).
+const DefaultBaud = 9600
 
 // Config holds everything needed to open a session to a switch.
 type Config struct {
@@ -48,8 +57,15 @@ type Config struct {
 	// EnablePassword answers the prompt "enable" shows, when a login
 	// lands in user exec and the switch asks for one.
 	EnablePassword string
-	// Transport is TransportSSH (the default) or TransportExec.
+	// Transport is TransportSSH (the default), TransportExec or
+	// TransportSerial.
 	Transport string
+	// SerialDevice is the console's serial port for TransportSerial,
+	// best given as a stable /dev/serial/by-id/... name.
+	SerialDevice string
+	// Baud is the console speed; 0 means DefaultBaud. The line is
+	// always 8N1 without flow control.
+	Baud int
 	// KnownHosts is the known_hosts file the SSH transport checks the
 	// host key against. Empty means ~/.ssh/known_hosts. The exec
 	// transport uses ssh's own setting unless this is set.
@@ -59,8 +75,9 @@ type Config struct {
 	// still needs. The provider defaults it on; see its legacy_ssh.
 	Legacy bool
 	// Record, when set, receives a transcript of the session: every byte
-	// in both directions, the password excepted (it never enters the
-	// session: SSH authenticates before the shell starts).
+	// in both directions, the passwords excepted (SSH authenticates
+	// before the shell starts; on a console they are written as
+	// secrets, which the transcript does not keep).
 	Record io.Writer
 	// RecordHeader is written at the top of the transcript.
 	RecordHeader []transcript.Field
@@ -100,6 +117,17 @@ func New(cfg Config) (*Client, error) {
 			KnownHosts: kh,
 			Legacy:     cfg.Legacy,
 		}
+	case TransportSerial:
+		if cfg.SerialDevice == "" {
+			return nil, errors.New("fastiron: the serial transport needs a serial device")
+		}
+		if cfg.Baud == 0 {
+			cfg.Baud = DefaultBaud
+		}
+		// Not exclusive-off, not HangupOnClose: one program at a time
+		// types on a console, and dropping DTR resets some adapters.
+		d = bserial.Config{Device: cfg.SerialDevice, Baud: cfg.Baud}
+		return &Client{dial: d.Dial, cfg: cfg, label: cfg.SerialDevice}, nil
 	case TransportExec:
 		d = bexec.Config{
 			Host:       cfg.Host,
@@ -110,7 +138,7 @@ func New(cfg Config) (*Client, error) {
 			Options:    legacyOptions(cfg.Legacy),
 		}
 	default:
-		return nil, fmt.Errorf("fastiron: unknown transport %q (expected %q or %q)", cfg.Transport, TransportSSH, TransportExec)
+		return nil, fmt.Errorf("fastiron: unknown transport %q (expected %q, %q or %q)", cfg.Transport, TransportSSH, TransportExec, TransportSerial)
 	}
 	return &Client{dial: d.Dial, cfg: cfg, label: cfg.Host}, nil
 }
@@ -135,11 +163,40 @@ func NewFromFixture(path string, chunking transcript.Chunking) (*Client, error) 
 
 func newReplay(tr *transcript.Transcript, chunking transcript.Chunking, label string) *Client {
 	rp := transcript.NewReplayer(tr, transcript.ReplayOptions{Chunking: chunking})
+	// A console recording logs in inside the session, so the replay
+	// needs the transport and the username it typed (the password is a
+	// secret write, matched whatever it is).
+	cfg := Config{}
+	cfg.Transport, _ = tr.Get("transport")
+	cfg.Username, _ = tr.Get("username")
 	return &Client{
 		dial:  func(context.Context) (transport.Conn, error) { return rp, nil },
+		cfg:   cfg,
 		rp:    rp,
 		label: label,
 	}
+}
+
+// console reports whether the session runs over the serial console.
+func (cl *Client) console() bool { return cl.cfg.Transport == TransportSerial }
+
+// newline is what ends a line: the console takes "\r", SSH "\n".
+func (cl *Client) newline() string {
+	if cl.console() {
+		return consoleNewline
+	}
+	return "\n"
+}
+
+// platform is the FastIron platform for this client's transport.
+func (cl *Client) platform() *bowden.Platform {
+	p := platform(cl.cfg.EnablePassword)
+	if cl.console() {
+		p.Newline = consoleNewline
+		p.OnOpen = consoleOnOpen(cl.cfg.Username, cl.cfg.Password)
+		p.OnClose = consoleOnClose
+	}
+	return p
 }
 
 // Open connects, logs in and gets the session to a privileged exec
@@ -159,7 +216,7 @@ func (cl *Client) Open(ctx context.Context) error {
 		conn = cl.rec
 	}
 	cl.conn = conn
-	s, err := bowden.Open(ctx, conn, platform(cl.cfg.EnablePassword), bowden.Options{})
+	s, err := bowden.Open(ctx, conn, cl.platform(), bowden.Options{})
 	if err != nil {
 		return fmt.Errorf("fastiron: opening session to %s: %w", cl.label, err)
 	}
@@ -251,7 +308,7 @@ func (cl *Client) Prompt(ctx context.Context) (string, error) {
 		return "", errors.New("fastiron: session is not open")
 	}
 	cl.s.Channel().Discard()
-	if err := cl.s.Channel().Write(ctx, []byte("\n")); err != nil {
+	if err := cl.s.Channel().Write(ctx, []byte(cl.newline())); err != nil {
 		return "", fmt.Errorf("fastiron: probing: %w", err)
 	}
 	r, err := cl.s.WaitPrompt(ctx)

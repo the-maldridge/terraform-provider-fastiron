@@ -1,0 +1,24 @@
+collector run summary
+=====================
+status: ok
+
+files captured:
+  session.transcript
+  errors.log
+  prompts.log
+  running_config.cfg
+  show_version.txt
+  shows/show_aaa.txt
+  shows/show_arp.txt
+  shows/show_clock.txt
+  shows/show_configuration.txt
+  shows/show_dhcp_snooping_vlan.txt
+  shows/show_interface_detail.txt
+  shows/show_interfaces.txt
+  shows/show_ip_ssh.txt
+  shows/show_lldp_local.txt
+  shows/show_lldp_neighbors.txt
+  shows/show_running_config_full.txt
+  shows/show_users.txt
+  shows/show_vlan.txt
+  shows/show_vlan_detail.txt

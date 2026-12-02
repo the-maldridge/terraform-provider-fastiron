@@ -1,0 +1,22 @@
+=== unknown_command ===
+Invalid input -> badcommand123
+Type ? for a list
+
+=== incomplete_command ===
+Incomplete command.
+
+=== bad_interface ===
+Invalid input -> 9/9/9
+Type ? for a list
+
+=== config_unknown_command ===
+Invalid input -> badcommand123
+Type ? for a list
+
+=== config_bad_parameter ===
+Error - Invalid vlan 99999. Valid range is between 1 and 4095
+
+=== config_unknown_interface ===
+Invalid input -> 9/9/9
+Type ? for a list
+

@@ -9,7 +9,8 @@ Output:
 - `session.transcript`: every byte in both directions, as a bowden
   transcript. The replay tests run against it. Each section of the run is
   marked with an `N` event. The password never appears: SSH authenticates
-  before the shell starts, and the enable password is written as a secret.
+  before the shell starts, and the console password and the enable
+  password are written as secrets.
 - `prompts.log`: the prompt seen in each mode.
 - `errors.log`: the switch's response to deliberately bad commands (the
   source of the platform's failure strings).
@@ -39,6 +40,20 @@ export FASTIRON_KNOWN_HOSTS=...
 
 go run ./cmd/collect
 ```
+
+Over the serial console instead of SSH, set the port (and the speed,
+if not 9600) in place of `FASTIRON_HOST`:
+
+```sh
+export FASTIRON_SERIAL_DEVICE=/dev/serial/by-id/usb-FTDI_...-if00-port0
+export FASTIRON_SERIAL_BAUD=9600
+```
+
+The console login is typed in the session: the username appears in
+the transcript (and its `@username` header, which the replay needs),
+the password is written as a secret and does not. The console prints
+one character per read, so a transcript's output is split across many
+events: scrub it by decoding and re-encoding it, not with `sed`.
 
 The host key must already be in known_hosts
 (`ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts`; ICX firmware

@@ -1,0 +1,87 @@
+Current configuration:
+!
+ver 08.0.95rT211
+!
+stack unit 1
+  module 1 icx7150-c12-poe-port-management-module
+  module 2 icx7150-2-copper-port-2g-module
+  module 3 icx7150-2-sfp-plus-port-20g-module
+!
+!
+!
+!
+!
+vlan 1 name DEFAULT-VLAN by port
+!
+vlan 10 name LAN by port
+ tagged ethe 1/1/1 to 1/1/3 ethe 1/1/12 ethe 1/3/1 to 1/3/2 
+ untagged ethe 1/1/4 to 1/1/11 
+!
+vlan 15 name Trusted by port
+ tagged ethe 1/1/1 to 1/1/3 ethe 1/1/12 ethe 1/3/1 to 1/3/2 
+!
+vlan 25 name Media by port
+ tagged ethe 1/3/1 to 1/3/2 
+!
+vlan 30 name MGMT by port
+ tagged ethe 1/3/1 to 1/3/2 
+ untagged ethe 1/1/12 ethe 1/2/1 to 1/2/2 
+ management-vlan
+ default-gateway  172.16.34.1 1 dynamic
+!
+!
+vlan 999 by port
+ tagged ethe 1/1/1 
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+aaa authentication web-server default local
+aaa authentication login default local
+enable aaa console
+hostname icx00
+ip address 172.16.34.10 255.255.255.0 dynamic
+ip dns domain-list example.net dynamic
+ip dns server-address 172.16.34.1(dynamic)
+!
+no telnet server
+username super password .....
+!
+!
+!
+!
+!
+!
+manager registrar
+!
+manager port-list 987
+!
+!
+interface ethernet 1/3/1
+ dhcp snooping trust
+!
+ip dhcp snooping vlan 10 15 25 
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+!
+end

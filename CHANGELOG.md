@@ -8,4 +8,6 @@
 - `fastiron_vlan` resource. A port that moves between VLANs as untagged is first removed from the VLAN it leaves, because FastIron refuses a port untagged in two VLANs.
 - `fastiron_management_vlan` resource: which VLAN carries `management-vlan`. The VLAN must exist; a new one is marked before the old one is unmarked.
 - `legacy_ssh` provider option (default true) enables the SSH algorithms ICX firmware needs, such as ssh-rsa.
+- `serial_device` and `serial_baud` provider options: manage the switch over its serial console (login at the console prompt), for changes that may cut off the network path. The collector takes `FASTIRON_SERIAL_DEVICE` too.
+- Fix: the user exec prompt pattern matched the first piece of `Invalid input ->`, which a slow line (the console) delivers on its own.
 - Debug logs (`TF_LOG_PROVIDER=DEBUG`) show the config sent to the switch, with password arguments redacted.

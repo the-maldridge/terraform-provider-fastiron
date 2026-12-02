@@ -53,8 +53,9 @@ type switchClient interface {
 // dialSwitch builds and opens a session to the switch in cfg. The context
 // covers only the login; the session outlives it.
 //
-// The switch's host key is checked against ~/.ssh/known_hosts, or the
-// file FASTIRON_KNOWN_HOSTS names.
+// Over SSH the switch's host key is checked against ~/.ssh/known_hosts,
+// or the file FASTIRON_KNOWN_HOSTS names; with a serial device the
+// session runs on the console instead.
 func dialSwitch(ctx context.Context, cfg *Config) (switchClient, error) {
 	cl, err := client.New(client.Config{
 		Host:           cfg.Host,
@@ -63,6 +64,9 @@ func dialSwitch(ctx context.Context, cfg *Config) (switchClient, error) {
 		EnablePassword: cfg.EnablePassword,
 		Legacy:         cfg.LegacySSH,
 		KnownHosts:     os.Getenv("FASTIRON_KNOWN_HOSTS"),
+		SerialDevice:   cfg.SerialDevice,
+		Baud:           cfg.SerialBaud,
+		Transport:      transport(cfg),
 	})
 	if err != nil {
 		return nil, err
@@ -72,6 +76,14 @@ func dialSwitch(ctx context.Context, cfg *Config) (switchClient, error) {
 		return nil, err
 	}
 	return cl, nil
+}
+
+// transport is the client transport cfg asks for.
+func transport(cfg *Config) string {
+	if cfg.SerialDevice != "" {
+		return client.TransportSerial
+	}
+	return client.TransportSSH
 }
 
 // switchState is the per-provider-instance switch state: the show cache

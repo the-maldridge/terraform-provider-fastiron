@@ -53,6 +53,7 @@ route`).
 | port-ref | `unit/slot/port` parsing/formatting, `ParsePortList`/`FormatPortList`, `portType` set element type, `portSetAttribute` |
 | vlan | `fastiron_vlan` (`vlan_id`, `name`, `tagged_ports`, `untagged_ports`); verified on icx00 |
 | send-config-log | debug log of every config sent, password arguments redacted |
+| serial-console | `serial_device`/`serial_baud` (provider), `FASTIRON_SERIAL_DEVICE` (collector): sessions over the console, with in-band login. Recorded as `fixtures/fastiron_icx00_console/` (domain and `show users` hash scrubbed). Fixed the user exec prompt matching `Invalid input ->` |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; marks the new VLAN, then unmarks the old one if it is still marked; delete is `no management-vlan`, read back. Not yet run on hardware |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -139,6 +140,15 @@ off; the running config was left identical to where it started.
   agree a plan with the owner first. `no management-vlan` likewise.
 
 ## Hardware access from the bastion machine
+
+icx00's console is on this machine at
+`/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A9C6DNWS-if00-port0`, 9600
+8N1, with the same credentials. `/tmp/fastiron_tf_console` is a copy of
+the workspace using it (its own state file). The console asks
+`Please Enter Login Name:` / `Please Enter Password:`, prompts are
+`icx00>` (no `SSH@`), and after `logout` it prints `Press Enter key to
+login`. Changes that may cut the network path (management VLAN) go
+over the console.
 
 `icx00` resolves on this network and its host key is in
 `~/.ssh/known_hosts`. Credentials are in `ICX_USERNAME` and

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"time"
@@ -29,9 +30,15 @@ const (
 // The "SSH@" prefix is the connection type, which is why the character
 // class allows "@". No space follows the prompt. A hostname cannot contain "(" or ")", so the privileged prompt leaves them out of
 // its character class and cannot match a configuration prompt.
+//
+// The character before ">" or "#" may not be "-" or a space: at console
+// speed "Invalid input -> badcommand123" arrives in pieces, and its
+// first piece, "Invalid input ->", would otherwise read as a user exec
+// prompt. A hostname ends in a letter or digit, and a default prompt
+// ("ICX7150-C12-POE Router>") in a word.
 var (
-	userPrompt       = regexp.MustCompile(`[\w.\-@/: ]{1,63}>`)
-	privilegedPrompt = regexp.MustCompile(`[\w.\-@/: ]{1,63}#`)
+	userPrompt       = regexp.MustCompile(`[\w.\-@/: ]{0,62}[\w.@/:]>`)
+	privilegedPrompt = regexp.MustCompile(`[\w.\-@/: ]{0,62}[\w.@/:]#`)
 	configPrompt     = regexp.MustCompile(`[\w.\-@/: ]{1,63}\([\w.\-@/:]{1,63}\)#`)
 )
 
@@ -99,6 +106,12 @@ func onOpen(ctx context.Context, s *bowden.Session) error {
 	if _, err := s.WaitPrompt(ctx); err != nil {
 		return fmt.Errorf("waiting for the first prompt: %w", err)
 	}
+	return settle(ctx, s)
+}
+
+// settle takes a session whose mode is known to privileged exec and
+// turns the pager off.
+func settle(ctx context.Context, s *bowden.Session) error {
 	if err := s.Enter(ctx, ModePrivileged); err != nil {
 		return err
 	}
@@ -126,5 +139,99 @@ func onClose(ctx context.Context, s *bowden.Session) error {
 		return err
 	}
 	_, _ = s.Channel().WaitClosed(ctx)
+	return nil
+}
+
+// consoleNewline ends a line on the serial console, as a terminal's
+// Enter key does.
+const consoleNewline = "\r"
+
+// Console texts, as recorded on icx00's console (08.0.95rT211) with
+// "enable aaa console" and "aaa authentication login default local".
+// The prompts themselves are the SSH ones without "SSH@": "icx00>".
+var (
+	// consolePressEnter is what an idle, logged-out console shows.
+	consolePressEnter = channel.Contains(`Press Enter key to login`)
+	consoleLoginName  = channel.Contains(`Please Enter Login Name:`)
+	consolePassword   = channel.Contains(`Please Enter Password:`)
+	// consoleMore is the pager of a session someone left mid-output,
+	// which Ctrl-C quits. UNVERIFIED: the text ("--More--, next page:
+	// Space, next line: Return key, quit: Control-c") is from memory,
+	// not recorded.
+	consoleMore = channel.Contains(`--More--`)
+)
+
+// consoleLoginAttempts bounds how many times the console may ask for a
+// login name: the second time means the first login was refused.
+const consoleLoginAttempts = 1
+
+// consoleOnOpen logs in on the console. A console is a line that stays
+// up between sessions, so it may show anything: nothing at all until a
+// key is pressed, "Press Enter key to login", a login prompt, or the
+// prompt of a session someone left logged in (possibly in a VLAN or
+// interface context). It presses Enter, answers what it is asked, and
+// then probes the prompt so the session knows its mode, before going on
+// as onOpen does over SSH.
+func consoleOnOpen(username, password string) func(context.Context, *bowden.Session) error {
+	anyPrompt := channel.PromptFunc(func(line string) bool {
+		for _, re := range []*regexp.Regexp{userPrompt, privilegedPrompt, configPrompt} {
+			if m := re.FindStringIndex(line); m != nil && m[0] == 0 && m[1] == len(line) {
+				return true
+			}
+		}
+		return false
+	})
+	return func(ctx context.Context, s *bowden.Session) error {
+		ch := s.Channel()
+		if err := ch.Write(ctx, []byte(consoleNewline)); err != nil {
+			return fmt.Errorf("waking the console: %w", err)
+		}
+		logins := 0
+	login:
+		for {
+			m, err := ch.Expect(ctx, anyPrompt, consolePressEnter, consoleLoginName, consolePassword, consoleMore)
+			if err != nil {
+				return fmt.Errorf("logging in on the console: %w", err)
+			}
+			switch m.Index {
+			case 0:
+				break login
+			case 1:
+				err = ch.Write(ctx, []byte(consoleNewline))
+			case 2:
+				if logins++; logins > consoleLoginAttempts {
+					return errors.New("logging in on the console: the login was refused")
+				}
+				err = ch.SendLine(ctx, username)
+			case 3:
+				err = ch.WriteSecret(ctx, []byte(password+consoleNewline))
+			case 4:
+				// Quit the pager rather than page through the rest.
+				err = ch.Write(ctx, []byte("\x03"))
+			}
+			if err != nil {
+				return fmt.Errorf("logging in on the console: %w", err)
+			}
+		}
+		if _, err := s.Probe(ctx); err != nil {
+			return fmt.Errorf("reading the console prompt: %w", err)
+		}
+		return settle(ctx, s)
+	}
+}
+
+// consoleOnClose logs out of the console. The line stays up, so instead
+// of waiting for a hang-up it waits for the "Press Enter key to login"
+// the console prints after a logout, for at most logoutWait.
+func consoleOnClose(ctx context.Context, s *bowden.Session) error {
+	ctx, cancel := context.WithTimeout(ctx, logoutWait)
+	defer cancel()
+	if s.Mode() == ModeConfig {
+		_ = s.Enter(ctx, ModePrivileged)
+	}
+	if err := s.Channel().Write(ctx, []byte("logout"+consoleNewline)); err != nil {
+		return err
+	}
+	_, _ = s.Channel().Expect(ctx, consolePressEnter)
 	return nil
 }

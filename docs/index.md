@@ -23,6 +23,19 @@ The switch's SSH host key must already be trusted. It is checked
 against `~/.ssh/known_hosts`, or the file named by `FASTIRON_KNOWN_HOSTS`;
 `ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts` adds it.
 
+### Over the serial console
+
+Instead of `host`, `serial_device` names the serial port the switch's
+console is attached to (`serial_baud` defaults to 9600, 8N1). The
+provider logs in at the console's `Please Enter Login Name:` prompt
+with the same `username` and `password`, picks up a session left
+logged in, and logs out when done. The console still works when the
+network path to the switch does not, so it is the safe way to change
+settings such as `fastiron_management_vlan`. The provider holds the
+port exclusively while it runs; close any terminal program on it
+first. `FASTIRON_SERIAL_DEVICE` and `FASTIRON_SERIAL_BAUD` set the same
+from the environment.
+
 ## Example Usage
 
 ```terraform
@@ -39,9 +52,11 @@ provider "fastiron" {
 ### Optional
 
 - `enable_password` (String, Sensitive) The password "enable" asks for, when the login lands in user exec and the switch is set up to require one. May also be set with the FASTIRON_ENABLE_PASSWORD environment variable.
-- `host` (String) The hostname or IP address of the switch to configure. May also be set with the FASTIRON_HOST environment variable.
+- `host` (String) The hostname or IP address of the switch to configure, over SSH. Set this or `serial_device`. May also be set with the FASTIRON_HOST environment variable.
 - `legacy_ssh` (Boolean) Allow the legacy SSH algorithms FastIron firmware needs and current clients disable: ssh-rsa (SHA-1) host keys, SHA-1 key exchanges, CBC ciphers and SHA-1 MACs. Defaults to true, since ICX firmware such as 08.0.95 offers nothing newer. May also be set with the FASTIRON_LEGACY_SSH environment variable.
 - `password` (String, Sensitive) The password used to authenticate to the switch. May also be set with the FASTIRON_PASSWORD environment variable.
 - `save_config` (Boolean) Save the running config to the startup config (`write memory`) once the changes Terraform makes are done, so they survive a reboot. The save runs when a change finishes and no other operation is waiting for the switch, so a batch of changes is saved once, at the end. Terraform starts a resource only after the resources it depends on are done, so a configuration with dependencies may save more than once. A failed save fails the operation that ran it, and the change is retried on the next apply. This saves the whole running config, including changes made outside Terraform. Defaults to false: changes are made to the running config only. May also be set with the FASTIRON_SAVE_CONFIG environment variable.
+- `serial_baud` (Number) The console speed, with 8 data bits, no parity and 1 stop bit. Defaults to 9600, the ICX default. May also be set with the FASTIRON_SERIAL_BAUD environment variable.
+- `serial_device` (String) The serial port the switch's console is attached to, such as `/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_...-if00-port0` (a `/dev/serial/by-id` name stays the same when USB adapters renumber). Set this or `host`. The provider logs in at the console's login prompt with `username` and `password`, and takes the line for itself while it runs: close any terminal program attached to it first. Linux, macOS and the BSDs only. May also be set with the FASTIRON_SERIAL_DEVICE environment variable.
 - `session_idle_timeout` (String) How long to keep the SSH session to the switch open with nothing to do, as a duration such as "5s" or "1m". Terraform runs resource operations back to back, so keeping the session open lets them share one login; a longer value holds one of the switch's SSH sessions for longer. "0s" logs in and out for every operation. Defaults to "5s". May also be set with the FASTIRON_SESSION_IDLE_TIMEOUT environment variable.
 - `username` (String) The username used to authenticate to the switch. May also be set with the FASTIRON_USERNAME environment variable.

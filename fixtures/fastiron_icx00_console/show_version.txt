@@ -1,0 +1,28 @@
+  Copyright (c) Ruckus Networks, Inc. All rights reserved.
+    UNIT 1: compiled on Jan 16 2025 at 22:42:45 labeled as SPS08095r
+      (31457280 bytes) from Primary SPS08095r.bin (UFI)
+        SW: Version 08.0.95rT211 
+      Compressed Primary Boot Code size = 786944, Version:10.1.27T225 (mnz10127)
+       Compiled on Thu Jan 16 09:53:32 2025
+
+  HW: Stackable ICX7150-C12-POE
+==========================================================================
+UNIT 1: SL 1: ICX7150-C12-2X1G POE 12-port Management Module
+      Serial  #:FEK3851P3FZ
+      Software Package: BASE_SOFT_PACKAGE   
+      Current License: 2X10GR  
+      P-ASIC  0: type B160, rev 11  Chip BCM56160_B0
+==========================================================================
+UNIT 1: SL 2: ICX7150-2X1GC 2-port 2G Module
+==========================================================================
+UNIT 1: SL 3: ICX7150-2X10GF 2-port 20G Module
+==========================================================================
+ 1000 MHz ARM processor ARMv7 88 MHz bus
+    8 MB boot flash memory
+    2 GB code flash memory
+    1 GB DRAM
+STACKID 1  system uptime is 12 hour(s) 23 minute(s) 16 second(s) 
+The system started at 23:05:52 GMT+00 Thu Jan 16 2025
+
+The system : started=cold start   
+
