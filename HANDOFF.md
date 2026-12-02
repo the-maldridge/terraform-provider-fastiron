@@ -55,7 +55,7 @@ route`).
 | send-config-log | debug log of every config sent, password arguments redacted |
 | serial-console | `serial_device`/`serial_baud` (provider), `FASTIRON_SERIAL_DEVICE` (collector): sessions over the console, with in-band login. Recorded as `fixtures/fastiron_icx00_console/` (domain and `show users` hash scrubbed). Fixed the user exec prompt matching `Invalid input ->` |
 | interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. Verified on icx00 (1/1/11) |
-| dhcp-snooping | `fastiron_dhcp_snooping` (`vlans`), singleton; one VLAN per line, read back. `relay` (Option 82) not covered. Not yet run on hardware |
+| dhcp-snooping | `fastiron_dhcp_snooping` (`vlans`), singleton; one VLAN per line, read back. `relay` (Option 82) not covered. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -147,7 +147,14 @@ port 1/3/2: `speed-duplex 1000-full` prints as such and `show interfaces`
 says `Configured speed 1Gbit`; `no speed-duplex 1000-full` returns it to
 `optic-based` (the SFP+ default; copper defaults to `auto`; neither
 prints a line). `speed-duplex ?` lists the same values on 1G and 10G
-ports, so a port may still refuse one. `show interfaces
+ports, so a port may still refuse one.
+
+DHCP snooping, over SSH (2026-12-02; ended identical to the start):
+`ip dhcp snooping vlan 1` turns the list into `ip dhcp snooping vlan 1
+10 15 25` (one sorted line) and `show ip dhcp snooping vlan 1` says
+`Enabled`; `no ip dhcp snooping vlan 1` takes it out. A VLAN that does
+not exist (40) is accepted and listed. The CLI help says `vlan` takes
+lists and `to` ranges; the only other option is `relay` (Option 82). `show interfaces
 ethernet` then says `is disabled` and `Port name is tf test`.
 
 ## Unverified (needs hardware, ask first)
@@ -159,10 +166,6 @@ ethernet` then says `is disabled` and `Port name is tf test`.
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
 - Interface: the port-name length limit (64 assumed).
-- DHCP snooping: how a VLAN added to the list prints, `no ip dhcp
-  snooping vlan N`, and what the switch says for a VLAN that does not
-  exist (the emulator assumes a refusal). The CLI help shows `vlan`
-  takes lists and `to` ranges; the only other option is `relay`.
 
 ## Hardware access from the bastion machine
 

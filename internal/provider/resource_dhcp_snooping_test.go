@@ -68,14 +68,16 @@ func TestDHCPSnoopingResourceUpdate(t *testing.T) {
 	}
 }
 
+// The switch takes a VLAN that does not exist (icx00 printed "ip dhcp
+// snooping vlan 10 15 25 40" with no VLAN 40), so the resource does too.
 func TestDHCPSnoopingResourceMissingVLAN(t *testing.T) {
 	f := fixtureSwitch(t)
 	emulate(f)
 	ts := newTestServer(t, f)
 	ot := ts.resourceType("fastiron_dhcp_snooping")
-	resp := ts.apply("fastiron_dhcp_snooping", ts.object(ot, snoopingState(10, 15, 25)), ts.object(ot, snoopingState(10, 15, 25, 40)))
-	if len(resp.Diagnostics) == 0 || !strings.Contains(resp.Diagnostics[0].Detail, "VLAN 40") {
-		t.Fatalf("diagnostics = %v, want the refusal of VLAN 40", resp.Diagnostics)
+	ts.planApply("fastiron_dhcp_snooping", ts.object(ot, snoopingState(10, 15, 25)), ts.object(ot, snoopingConfig(10, 15, 25, 40)))
+	if got := snoopingOf(t, f); !slices.Equal(got, []int{10, 15, 25, 40}) {
+		t.Fatalf("switch has %v", got)
 	}
 }
 

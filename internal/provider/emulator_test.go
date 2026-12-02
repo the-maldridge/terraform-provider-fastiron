@@ -377,7 +377,7 @@ var emuSnoopingRe = regexp.MustCompile(`(?m)^ip dhcp snooping vlan .*\r?\n`)
 // emuDHCPSnooping applies "[no] ip dhcp snooping vlan N..." to the one
 // "ip dhcp snooping vlan" line, which lists the VLANs in order as
 // icx00 prints them ("ip dhcp snooping vlan 10 15 25 "), and goes when
-// none is left. A VLAN that does not exist is refused (assumed).
+// none is left. A VLAN that does not exist is accepted, as on icx00.
 func emuDHCPSnooping(rc, line string) (string, error) {
 	have, err := client.ParseRunningConfigDHCPSnooping(rc)
 	if err != nil {
@@ -392,15 +392,11 @@ func emuDHCPSnooping(rc, line string) (string, error) {
 		}
 		ids = append(ids, id)
 	}
-	vlans, _ := emuSplitVLANs(rc)
 	set := map[int]bool{}
 	for _, id := range have {
 		set[id] = true
 	}
 	for _, id := range ids {
-		if !remove && vlans[id] == nil {
-			return rc, fmt.Errorf("Error - VLAN %d does not exist", id)
-		}
 		set[id] = !remove
 	}
 	var list []string

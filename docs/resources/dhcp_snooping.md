@@ -33,7 +33,7 @@ resource "fastiron_interface" "uplink" {
 
 ### Required
 
-- `vlans` (Set of Number) The VLANs to snoop DHCP on, 1 to 4095. Empty turns snooping off everywhere.
+- `vlans` (Set of Number) The VLANs to snoop DHCP on, 1 to 4095. Empty turns snooping off everywhere. The switch takes a VLAN that does not exist yet; reference `fastiron_vlan` ids to keep the two in step.
 
 ### Read-Only
 

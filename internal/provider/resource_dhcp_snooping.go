@@ -61,7 +61,8 @@ func (r *dhcpSnoopingResource) Schema(_ context.Context, _ resource.SchemaReques
 			"vlans": schema.SetAttribute{
 				ElementType: types.Int64Type,
 				Required:    true,
-				Description: "The VLANs to snoop DHCP on, 1 to 4095. Empty turns snooping off everywhere.",
+				Description: "The VLANs to snoop DHCP on, 1 to 4095. Empty turns snooping off everywhere. " +
+					"The switch takes a VLAN that does not exist yet; reference `fastiron_vlan` ids to keep the two in step.",
 				Validators: []validator.Set{
 					setvalidator.ValueInt64sAre(int64validator.Between(1, client.MaxVLAN)),
 				},
