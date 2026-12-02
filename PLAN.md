@@ -93,10 +93,12 @@ Confirmed: prompts (`SSH@icx00>`, `#`, `(config)#`, `(config-vlan-1)#`,
 New facts that change the design:
 
 - **`show running-config` masks the user password**
-  (`username super password .....`). The hash in the supplied `icx00`
-  file came from somewhere else. `fastiron_user` cannot read its hash
-  back; find a command that shows it (`show configuration` is being
-  collected) or make the password write-only with no drift detection.
+  (`username super password .....`), as does `show configuration`.
+  `show users` prints it: `super  $1$y2Riz...  enabled  0  enabled  Never`
+  (name, hash, encrypt, priv, status, expire). `fastiron_user` reads the
+  hash from there, so the `password_hash` design in section 4 works with
+  drift detection. Writing it is still to be verified (`username super
+  password 8 <hash>` is what the supplied config uses).
 - This is an L2 (`BASE_SOFT_PACKAGE`) image: `show ip route` does not
   exist. Static routes and `ve` interfaces may be unavailable; keep them
   out of scope until a router image is recorded.
@@ -109,6 +111,12 @@ New facts that change the design:
   one (1/1/12 in VLANs 10, 15 and 30) appear in both lists.
 - Config output has many blank `!` runs and trailing spaces, and CRLF
   line ends.
+
+Also recorded and usable as parser input: `show dhcp snooping vlan`
+(`show ip dhcp snooping vlan N`), `show aaa` (no TACACS/RADIUS),
+`show ip ssh`, `show interfaces brief`, `show vlan`, `show arp`, LLDP.
+The fixture is `fixtures/fastiron_icx00/`; only its domain name was
+scrubbed (to `example.net`).
 
 Still unverified: `no vlan` confirmation, moving an untagged port
 between VLANs, the enable password prompt.

@@ -1,0 +1,20 @@
+
+
+Port       Link    State   Dupl Speed Trunk Tag Pvid Pri MAC             Name
+1/1/1      Down    None    None None  None  Yes 1    0   d4c1.9e8c.1094                 
+1/1/2      Down    None    None None  None  Yes 1    0   d4c1.9e8c.1095                 
+1/1/3      Down    None    None None  None  Yes 1    0   d4c1.9e8c.1096                 
+1/1/4      Down    None    None None  None  No  10   0   d4c1.9e8c.1097                 
+1/1/5      Down    None    None None  None  No  10   0   d4c1.9e8c.1098                 
+1/1/6      Down    None    None None  None  No  10   0   d4c1.9e8c.1099                 
+1/1/7      Down    None    None None  None  No  10   0   d4c1.9e8c.109a                 
+1/1/8      Down    None    None None  None  No  10   0   d4c1.9e8c.109b                 
+1/1/9      Down    None    None None  None  No  10   0   d4c1.9e8c.109c                 
+1/1/10     Down    None    None None  None  No  10   0   d4c1.9e8c.109d                 
+1/1/11     Down    None    None None  None  No  10   0   d4c1.9e8c.109e                 
+1/1/12     Down    None    None None  None  Yes 30   0   d4c1.9e8c.109f                 
+1/2/1      Down    None    None None  None  No  30   0   d4c1.9e8c.10a1                 
+1/2/2      Down    None    None None  None  No  30   0   d4c1.9e8c.10a2                 
+1/3/1      Up      Forward Full 10G   None  Yes 1    0   d4c1.9e8c.10a3                 
+1/3/2      Down    None    None None  None  Yes 1    0   d4c1.9e8c.10a4                 
+mgmt1      Down    None    None None  None  No  None 0   d4c1.9e8c.1094                 

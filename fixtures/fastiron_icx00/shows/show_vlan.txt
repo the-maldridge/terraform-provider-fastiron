@@ -1,0 +1,35 @@
+
+Total PORT-VLAN entries: 5
+Maximum PORT-VLAN entries: 1024
+
+Legend: [Stk=Stack-Id, S=Slot]
+
+PORT-VLAN 1, Name DEFAULT-VLAN, Priority level0, On
+ Untagged Ports: (U1/M1)   1   2   3 
+ Untagged Ports: (U1/M3)   1   2 
+   Tagged Ports: None
+ Mac-Vlan Ports: None
+     Monitoring: Disabled
+PORT-VLAN 10, Name LAN, Priority level0, On
+ Untagged Ports: (U1/M1)   4   5   6   7   8   9  10  11 
+   Tagged Ports: (U1/M1)   1   2   3  12 
+   Tagged Ports: (U1/M3)   1   2 
+ Mac-Vlan Ports: None
+     Monitoring: Disabled
+PORT-VLAN 15, Name Trusted, Priority level0, On
+ Untagged Ports: None
+   Tagged Ports: (U1/M1)   1   2   3  12 
+   Tagged Ports: (U1/M3)   1   2 
+ Mac-Vlan Ports: None
+     Monitoring: Disabled
+PORT-VLAN 25, Name Media, Priority level0, On
+ Untagged Ports: None
+   Tagged Ports: (U1/M3)   1   2 
+ Mac-Vlan Ports: None
+     Monitoring: Disabled
+PORT-VLAN 30, Name MGMT, Priority level0, On
+ Untagged Ports: (U1/M1)  12 
+ Untagged Ports: (U1/M2)   1   2 
+   Tagged Ports: (U1/M3)   1   2 
+ Mac-Vlan Ports: None
+     Monitoring: Disabled

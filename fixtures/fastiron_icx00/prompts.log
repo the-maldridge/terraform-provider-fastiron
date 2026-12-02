@@ -1,0 +1,2 @@
+privileged_exec: "SSH@icx00#"
+configuration: "SSH@icx00(config)#"
