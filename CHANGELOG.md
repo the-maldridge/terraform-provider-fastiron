@@ -10,6 +10,7 @@
 - `fastiron_interface` resource: port name, enabled, forced speed (`speed`, such as `1000-full` for an SFP+ port at 1G) and DHCP snooping trust of one Ethernet port. Destroying it resets the port to its defaults.
 - `fastiron_dhcp_snooping` resource: the set of VLANs with DHCP snooping on.
 - `fastiron_aaa` resource: the login and web-server authentication method lists, login privilege mode, and `enable aaa console`.
+- `fastiron_management_services` resource: switches the telnet server and HTTP/HTTPS web management on and off.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.
 - Fix: changing `fastiron_hostname`'s `hostname` failed with "Provider produced inconsistent result after apply" (the id kept its old value in the plan).
 - Fix: a session kept open for reuse was abandoned when Terraform stopped the provider; on the serial console that left the console logged in. The provider now logs out on exit.

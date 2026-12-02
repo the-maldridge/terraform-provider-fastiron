@@ -252,6 +252,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 		NewInterfaceResource,
 		NewDHCPSnoopingResource,
 		NewAAAResource,
+		NewManagementServicesResource,
 	}
 }
 

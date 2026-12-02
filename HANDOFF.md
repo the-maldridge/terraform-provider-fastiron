@@ -57,6 +57,7 @@ route`).
 | interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. Verified on icx00 (1/1/11) |
 | dhcp-snooping | `fastiron_dhcp_snooping` (`vlans`), singleton; one VLAN per line, read back. `relay` (Option 82) not covered. Verified on icx00 |
 | aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Verified on icx00 |
+| management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Not yet run through the provider on hardware |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -64,7 +65,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-11. `management-services` (`no telnet server`).
 12. `user`: `show running-config` masks the hash (`password .....`);
     **`show users` prints it**. Design: `password_hash` attribute, read
     from `show users`. Whether the switch accepts `username X password 8
@@ -164,7 +164,16 @@ authentication login privilege-mode` an SSH login lands at
 `SSH@icx00#` and the provider skips `enable`. CLI help: methods are
 `enable line local none radius tacacs tacacs+`; `aaa authentication`
 also has `enable`, `snmp-server`, `dot1x` lists; `enable aaa ?` offers
-only `console`. Aside: icx00's clock reads Jan 2025 (no NTP). `show interfaces
+only `console`. Aside: icx00's clock reads Jan 2025 (no NTP).
+
+Management services, by hand on the console (2026-12-02; ended
+identical to the start): only a non-default state prints. `telnet
+server` removes `no telnet server` (default on); `no web-management
+http` prints (default on); `web-management https` prints (default off),
+and `no web-management https` says `Note: ip ssl client continues to be
+in enabled mode if enabled` (not an error). `show telnet` gives `Telnet
+server status`; there is no `show web-connection`. `ip ssh ?` offers
+`disable`, which the provider must never send over SSH. `show interfaces
 ethernet` then says `is disabled` and `Port name is tf test`.
 
 ## Unverified (needs hardware, ask first)

@@ -84,6 +84,8 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return emuHostnameRe.ReplaceAllString(rc, ""), nil
 	case strings.HasPrefix(line, "ip dhcp snooping vlan "), strings.HasPrefix(line, "no ip dhcp snooping vlan "):
 		return emuDHCPSnooping(rc, line)
+	case emuServiceDefaults[strings.TrimPrefix(line, "no ")] != nil:
+		return emuManagementService(rc, line), nil
 	case strings.HasPrefix(line, "aaa "), strings.HasPrefix(line, "no aaa "), line == "enable aaa console", line == "no enable aaa console":
 		return emuAAA(rc, line), nil
 	case line == "exit":
@@ -438,6 +440,36 @@ func emuAAA(rc, line string) string {
 	}
 	rc = strings.Join(kept, "")
 	if remove {
+		return rc
+	}
+	return addRootLine(rc, line)
+}
+
+// emuServiceDefaults gives each management service line its firmware
+// default (on or off).
+var emuServiceDefaults = map[string]*bool{
+	"telnet server":        &emuOn,
+	"web-management http":  &emuOn,
+	"web-management https": &emuOff,
+}
+
+var emuOn, emuOff = true, false
+
+// emuManagementService switches a service; only a state that differs
+// from the default prints, as on icx00.
+func emuManagementService(rc, line string) string {
+	name := strings.TrimPrefix(line, "no ")
+	on := !strings.HasPrefix(line, "no ")
+	var kept []string
+	for _, l := range strings.SplitAfter(rc, "\n") {
+		t := strings.TrimRight(l, "\r\n ")
+		if t == name || t == "no "+name {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	rc = strings.Join(kept, "")
+	if on == *emuServiceDefaults[name] {
 		return rc
 	}
 	return addRootLine(rc, line)
