@@ -143,7 +143,12 @@ Interface, over SSH on 1/1/11 (2026-12-02; ended identical to the
 start): the block prints ` port-name tf test` (spaces kept), ` disable`,
 ` dhcp snooping trust`, in that order; `port-name X` replaces a name;
 `no port-name` (no argument), `enable` and `no dhcp snooping trust`
-undo them, and the block disappears when empty. `show interfaces
+undo them, and the block disappears when empty. Speed, on the 10G
+port 1/3/2: `speed-duplex 1000-full` prints as such and `show interfaces`
+says `Configured speed 1Gbit`; `no speed-duplex 1000-full` returns it to
+`optic-based` (the SFP+ default; copper defaults to `auto`; neither
+prints a line). `speed-duplex ?` lists the same values on 1G and 10G
+ports, so a port may still refuse one. `show interfaces
 ethernet` then says `is disabled` and `Port name is tf test`.
 
 ## Unverified (needs hardware, ask first)
@@ -155,10 +160,6 @@ ethernet` then says `is disabled` and `Port name is tf test`.
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
 - Interface: the port-name length limit (64 assumed).
-- Interface speed: how `speed-duplex 1000-full` prints, and whether
-  `no speed-duplex <value>` returns the port to its default
-  (`optic-based` on SFP+, `auto` on copper; neither prints a line).
-  `speed-duplex ?` lists the same values on 1G and 10G ports.
 
 ## Hardware access from the bastion machine
 
