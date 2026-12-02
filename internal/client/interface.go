@@ -1,0 +1,108 @@
+package client
+
+import (
+	"fmt"
+	"strings"
+)
+
+// InterfaceConfig is the part of an `interface ethernet <port>` block of
+// the running config that the provider manages. The zero value, but for
+// Port, is the port's default: FastIron prints only lines that differ
+// from it, and no block at all for a port at its defaults.
+type InterfaceConfig struct {
+	// Port is the canonical port reference, such as "1/3/1".
+	Port string
+	// Name is the port name ("port-name ..."), "" for none.
+	Name string
+	// Disabled is set by a "disable" line.
+	Disabled bool
+	// DHCPSnoopingTrust is set by a "dhcp snooping trust" line.
+	DHCPSnoopingTrust bool
+}
+
+// ParseRunningConfigInterfaces parses the `interface ethernet <port>`
+// blocks of a "show running-config" output, keyed by canonical port. A
+// port with no block is at its defaults and is not in the map. Blocks of
+// other interfaces (management, ve, lag) and lines the provider does
+// not manage are skipped; a managed line that cannot be read is an
+// error, because skipping it would reset the setting.
+func ParseRunningConfigInterfaces(output string) (map[string]InterfaceConfig, error) {
+	ifaces := make(map[string]InterfaceConfig)
+	var cur *InterfaceConfig
+	flush := func() {
+		if cur != nil {
+			ifaces[cur.Port] = *cur
+			cur = nil
+		}
+	}
+	for _, line := range configLines(output) {
+		if !strings.HasPrefix(line, " ") {
+			flush()
+			rest, ok := strings.CutPrefix(line, "interface ethernet")
+			if !ok {
+				continue
+			}
+			rest = strings.TrimSpace(rest)
+			if strings.Contains(rest, " to ") {
+				return nil, fmt.Errorf("fastiron: %q: interface ranges are not supported", line)
+			}
+			port, err := ParsePortRef(rest)
+			if err != nil {
+				return nil, halfRead(line)
+			}
+			cur = &InterfaceConfig{Port: port}
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case trimmed == "disable":
+			cur.Disabled = true
+		case trimmed == "dhcp snooping trust":
+			cur.DHCPSnoopingTrust = true
+		case strings.HasPrefix(trimmed, "dhcp snooping"):
+			return nil, halfRead(line)
+		case strings.HasPrefix(trimmed, "port-name "):
+			cur.Name = strings.TrimPrefix(trimmed, "port-name ")
+		case strings.HasPrefix(trimmed, "port-name"):
+			return nil, halfRead(line)
+		}
+	}
+	flush()
+	return ifaces, nil
+}
+
+// BuildInterfaceConfig returns the configuration that turns the port's
+// current settings into desired, or "" when they are the same. current
+// is the port's entry from ParseRunningConfigInterfaces, or its zero
+// value with the Port set when the port has no block.
+func BuildInterfaceConfig(current, desired InterfaceConfig) string {
+	var lines []string
+	if desired.Name != current.Name {
+		if desired.Name == "" {
+			lines = append(lines, "no port-name")
+		} else {
+			lines = append(lines, "port-name "+desired.Name)
+		}
+	}
+	if desired.Disabled != current.Disabled {
+		if desired.Disabled {
+			lines = append(lines, "disable")
+		} else {
+			lines = append(lines, "enable")
+		}
+	}
+	if desired.DHCPSnoopingTrust != current.DHCPSnoopingTrust {
+		if desired.DHCPSnoopingTrust {
+			lines = append(lines, "dhcp snooping trust")
+		} else {
+			lines = append(lines, "no dhcp snooping trust")
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "interface ethernet " + desired.Port + "\n" + strings.Join(lines, "\n") + "\nexit"
+}

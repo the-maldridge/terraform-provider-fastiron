@@ -249,6 +249,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 		NewHostnameResource,
 		NewVLANResource,
 		NewManagementVLANResource,
+		NewInterfaceResource,
 	}
 }
 

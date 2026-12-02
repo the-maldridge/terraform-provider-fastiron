@@ -60,6 +60,8 @@ var (
 // session is in.
 type emuVLANs struct {
 	ctx int
+	// iface is the port of an "interface ethernet" context, or "".
+	iface string
 }
 
 // emuVLAN is a VLAN block of the emulated config.
@@ -81,8 +83,17 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 	case line == "no hostname":
 		return emuHostnameRe.ReplaceAllString(rc, ""), nil
 	case line == "exit":
-		e.ctx = 0
+		e.ctx, e.iface = 0, ""
 		return rc, nil
+	case strings.HasPrefix(line, "interface ethernet "):
+		port, err := client.ParsePortRef(strings.TrimPrefix(line, "interface ethernet "))
+		if err != nil {
+			return rc, fmt.Errorf("Invalid input -> %s", strings.TrimPrefix(line, "interface ethernet "))
+		}
+		e.ctx, e.iface = 0, port
+		return rc, nil
+	case e.iface != "":
+		return emuInterface(rc, e.iface, line), nil
 	}
 	if m := emuNoVLANRe.FindStringSubmatch(line); m != nil {
 		id, _ := strconv.Atoi(m[1])
@@ -105,7 +116,7 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		if m[2] != "" {
 			v.name = m[2]
 		}
-		e.ctx = id
+		e.ctx, e.iface = id, ""
 		return emuJoinVLANs(rest, vlans), nil
 	}
 	if e.ctx == 0 {
@@ -277,4 +288,75 @@ func addRootLine(rc, line string) string {
 		return rc + line + "\n"
 	}
 	return rc[:i] + line + "\n" + rc[i:]
+}
+
+// emuInterface applies one line of an "interface ethernet" context to
+// the port's block: port-name, disable/enable and dhcp snooping trust.
+// The block lists port-name, disable, then the rest, and disappears
+// when nothing is left in it (assumed: icx00 shows a block only for
+// ports with settings).
+func emuInterface(rc, port, line string) string {
+	header := "interface ethernet " + port
+	lines := strings.Split(rc, "\n")
+	start, end := -1, -1
+	for i, l := range lines {
+		if strings.TrimRight(l, "\r ") == header {
+			start, end = i, i+1
+			for end < len(lines) && strings.HasPrefix(lines[end], " ") {
+				end++
+			}
+			break
+		}
+	}
+	var body []string
+	if start >= 0 {
+		for _, l := range lines[start+1 : end] {
+			body = append(body, strings.TrimSpace(l))
+		}
+	}
+	drop := func(match func(string) bool) { body = slices.DeleteFunc(body, match) }
+	switch {
+	case strings.HasPrefix(line, "port-name "):
+		drop(func(l string) bool { return strings.HasPrefix(l, "port-name ") })
+		body = append([]string{line}, body...)
+	case line == "no port-name":
+		drop(func(l string) bool { return strings.HasPrefix(l, "port-name ") })
+	case line == "disable":
+		if !slices.Contains(body, "disable") {
+			i := 0
+			if len(body) > 0 && strings.HasPrefix(body[0], "port-name ") {
+				i = 1
+			}
+			body = slices.Insert(body, i, "disable")
+		}
+	case line == "enable":
+		drop(func(l string) bool { return l == "disable" })
+	case line == "dhcp snooping trust":
+		if !slices.Contains(body, line) {
+			body = append(body, line)
+		}
+	case line == "no dhcp snooping trust":
+		drop(func(l string) bool { return l == "dhcp snooping trust" })
+	default:
+		return rc
+	}
+	var block []string
+	if len(body) > 0 {
+		block = append(block, header)
+		for _, l := range body {
+			block = append(block, " "+l)
+		}
+	}
+	if start >= 0 {
+		// Take the block's "!" separator with it when it goes.
+		if len(block) == 0 && end < len(lines) && strings.TrimRight(lines[end], "\r") == "!" {
+			end++
+		}
+		lines = slices.Concat(lines[:start], block, lines[end:])
+		return strings.Join(lines, "\n")
+	}
+	if len(block) == 0 {
+		return rc
+	}
+	return addRootLine(rc, strings.Join(block, "\n")+"\n!")
 }

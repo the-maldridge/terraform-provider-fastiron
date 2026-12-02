@@ -54,6 +54,7 @@ route`).
 | vlan | `fastiron_vlan` (`vlan_id`, `name`, `tagged_ports`, `untagged_ports`); verified on icx00 |
 | send-config-log | debug log of every config sent, password arguments redacted |
 | serial-console | `serial_device`/`serial_baud` (provider), `FASTIRON_SERIAL_DEVICE` (collector): sessions over the console, with in-band login. Recorded as `fixtures/fastiron_icx00_console/` (domain and `show users` hash scrubbed). Fixed the user exec prompt matching `Invalid input ->` |
+| interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. `port-name`/`disable` forms not yet seen on hardware |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -61,7 +62,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-8. `interface`: `fastiron_interface`, start with `dhcp snooping trust`.
 9. `dhcp-snooping`: `ip dhcp snooping vlan 10 15 25`. `show ip dhcp
    snooping vlan N` is recorded (trusted/untrusted ports).
 10. `aaa` (`aaa authentication web-server|login default local`,
@@ -147,6 +147,10 @@ permission; ended identical to the start):
 - The enable password prompt text (`password:` guess).
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
+- Interface: how `port-name X` and `disable` print in running-config,
+  `no port-name` without an argument, `enable` to undo `disable`, the
+  port-name length limit (64 assumed), and that a block disappears when
+  its last line goes.
 
 ## Hardware access from the bastion machine
 
