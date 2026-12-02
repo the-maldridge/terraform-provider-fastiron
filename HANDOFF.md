@@ -107,11 +107,27 @@ per resource; it models the refusals the owner reported).
   refuses a cross-module range instead of guessing.
 - Legacy SSH (ssh-rsa, SHA-1 kex, CBC) is required by the firmware.
 
+## Verified on icx00 (2026-12-02, `fastiron_tf` tests 1-4)
+
+Run from the bastion machine with the owner's permission, `save_config`
+off; the running config was left identical to where it started.
+
+- Test 1: a plan against the existing config shows no changes.
+- Test 2: moving 1/1/4-5 from untagged in VLAN 10 to a new VLAN 40
+  applies with both resources in parallel, no error.
+- `vlan N name X` (no `by port`) renames an existing VLAN.
+- Moving a port from tagged to untagged in the same VLAN
+  (`no tagged` then `untagged`) works, and a port may be untagged in one
+  VLAN and tagged in another (1/1/3: untagged 15, tagged 10).
+- `no vlan N` asks no question.
+- A port that leaves its untagged VLAN (by `no untagged` or `no vlan`)
+  falls back to VLAN 1 by itself (PVID 1); adding it untagged elsewhere
+  takes it out of VLAN 1 without a `no untagged` there.
+- After each step a plan shows no changes.
+- `show vlan N` for a missing VLAN: `Error - port-vlan 40 does not exist.`
+
 ## Unverified (needs hardware, ask first)
 
-- `vlan N name X` (no `by port`) renaming an existing VLAN.
-- A port falling back to VLAN 1 by itself when it leaves its untagged
-  VLAN (assumed; the emulator models it).
 - Adding a port to a VLAN it is already tagged in (assumed refused).
 - Longest command line (code uses 200 chars); hostname length (63 is the
   DNS limit, not measured); VLAN name limit (32, documented).
@@ -119,15 +135,18 @@ per resource; it models the refusals the owner reported).
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
 
-## Pending from the owner
+## Hardware access from the bastion machine
 
-The owner has a Terraform workspace (`fastiron_tf`, built from
-`master` at commit `faf3cec`, with a README of four tests) and will run
-it against the lab switch, returning terminal output, before/after
-`show running-config` and `show vlan` diffs. Expect results to settle the
-unverified VLAN items above. Rebuild the workspace's provider binary from
-`master` if the code changed:
-`CGO_ENABLED=0 go build -trimpath -o fastiron_tf/bin/terraform-provider-fastiron .`
+`icx00` resolves on this network and its host key is in
+`~/.ssh/known_hosts`. Credentials are in `ICX_USERNAME` and
+`ICX_PASSWORD`. The Terraform workspace is `/tmp/fastiron_tf`; export
+`TF_VAR_switch_host=icx00 TF_VAR_switch_user=$ICX_USERNAME
+TF_VAR_switch_pass=$ICX_PASSWORD` and use its `run.sh`. Rebuild its
+provider from `master` when the code changes:
+`CGO_ENABLED=0 go build -trimpath -o /tmp/fastiron_tf/bin/terraform-provider-fastiron .`
+Still ask the owner before each hardware step. The provider does not
+log the config lines it sends, so check results with
+`show running-config` afterwards.
 
 ## Environment needed
 

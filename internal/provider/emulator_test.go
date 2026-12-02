@@ -20,10 +20,10 @@ import (
 // before it applied, as a real session does. The rules modelled are the
 // ones the switch's owner reported: a port cannot be made untagged in a
 // VLAN while it is untagged in another one ("Port(s) ethe 1/1/1  are
-// already a member of VLAN 999"), and "no vlan N" asks no question. That
-// a port already a member of the same VLAN is refused the same way, and
-// that the default VLAN lets go of a port without being asked, are
-// guesses.
+// already a member of VLAN 999"), "no vlan N" asks no question, and the
+// default VLAN lets go of a port without being asked (both checked on
+// icx00). That a port already a member of the same VLAN is refused the
+// same way is a guess.
 func emulate(f *fakeSwitch, ignore ...string) {
 	f.onConfigErr = func(input string) error {
 		rc := f.shows["show running-config"]

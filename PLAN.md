@@ -118,8 +118,11 @@ Also recorded and usable as parser input: `show dhcp snooping vlan`
 The fixture is `fixtures/fastiron_icx00/`; only its domain name was
 scrubbed (to `example.net`).
 
-Still unverified: `no vlan` confirmation, moving an untagged port
-between VLANs, the enable password prompt.
+Settled by the `fastiron_tf` tests on icx00 (2026-12-02): `no vlan N`
+asks no confirmation; moving an untagged port between VLANs needs
+`no untagged` in the old VLAN first, except from VLAN 1, which lets go
+by itself; a port leaving its untagged VLAN falls back to VLAN 1;
+`vlan N name X` renames. Still unverified: the enable password prompt.
 
 ## 3. Repository layout
 
