@@ -133,6 +133,7 @@ func TestConfigureIdleTimeout(t *testing.T) {
 				"enable_password":      tftypes.NewValue(tftypes.String, nil),
 				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
 				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
 			}
 			if tc.config != nil {
 				vals["session_idle_timeout"] = tftypes.NewValue(tftypes.String, *tc.config)
@@ -189,6 +190,7 @@ func TestConfigureSaveConfig(t *testing.T) {
 				"enable_password":      tftypes.NewValue(tftypes.String, nil),
 				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
 				"save_config":          save,
+				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
 			})
 			var resp provider.ConfigureResponse
 			p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: raw}}, &resp)
@@ -203,6 +205,52 @@ func TestConfigureSaveConfig(t *testing.T) {
 			}
 			if got := resp.ResourceData.(*Config).SaveConfig; got != tc.want {
 				t.Fatalf("SaveConfig = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestConfigureLegacySSH checks legacy_ssh defaults on, because ICX
+// firmware needs it, and that configuration and the environment can turn
+// it off.
+func TestConfigureLegacySSH(t *testing.T) {
+	tests := map[string]struct {
+		config *bool
+		env    string
+		want   bool
+	}{
+		"default":    {want: true},
+		"env off":    {env: "false", want: false},
+		"config off": {config: new(false), want: false},
+		"config on":  {config: new(true), env: "false", want: true},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("FASTIRON_LEGACY_SSH", tc.env)
+			ctx := context.Background()
+			p := &fastironProvider{}
+			var sresp provider.SchemaResponse
+			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
+			legacy := tftypes.NewValue(tftypes.Bool, nil)
+			if tc.config != nil {
+				legacy = tftypes.NewValue(tftypes.Bool, *tc.config)
+			}
+			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
+				"host":                 tftypes.NewValue(tftypes.String, "h"),
+				"username":             tftypes.NewValue(tftypes.String, "u"),
+				"password":             tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":      tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
+				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":           legacy,
+			})
+			var resp provider.ConfigureResponse
+			p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: raw}}, &resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			if got := resp.ResourceData.(*Config).LegacySSH; got != tc.want {
+				t.Fatalf("LegacySSH = %v, want %v", got, tc.want)
 			}
 		})
 	}

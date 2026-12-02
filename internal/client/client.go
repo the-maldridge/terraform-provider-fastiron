@@ -54,6 +54,10 @@ type Config struct {
 	// host key against. Empty means ~/.ssh/known_hosts. The exec
 	// transport uses ssh's own setting unless this is set.
 	KnownHosts string
+	// Legacy enables the key exchanges, host key types (ssh-rsa), ciphers
+	// and MACs that current SSH clients disable but FastIron firmware
+	// still needs. The provider defaults it on; see its legacy_ssh.
+	Legacy bool
 	// Record, when set, receives a transcript of the session: every byte
 	// in both directions, the password excepted (it never enters the
 	// session: SSH authenticates before the shell starts).
@@ -94,6 +98,7 @@ func New(cfg Config) (*Client, error) {
 			User:       cfg.Username,
 			Password:   cfg.Password,
 			KnownHosts: kh,
+			Legacy:     cfg.Legacy,
 		}
 	case TransportExec:
 		d = bexec.Config{
@@ -102,6 +107,7 @@ func New(cfg Config) (*Client, error) {
 			User:       cfg.Username,
 			Password:   cfg.Password,
 			KnownHosts: cfg.KnownHosts,
+			Options:    legacyOptions(cfg.Legacy),
 		}
 	default:
 		return nil, fmt.Errorf("fastiron: unknown transport %q (expected %q or %q)", cfg.Transport, TransportSSH, TransportExec)
@@ -286,4 +292,19 @@ func (cl *Client) SendConfig(ctx context.Context, input string) error {
 	}
 	_ = cl.s.Enter(ctx, ModePrivileged)
 	return nil
+}
+
+// legacyOptions are the ssh -o settings that match bowden's Legacy mode
+// for the exec transport.
+func legacyOptions(legacy bool) []string {
+	if !legacy {
+		return nil
+	}
+	return []string{
+		"KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1",
+		"HostKeyAlgorithms=+ssh-rsa",
+		"PubkeyAcceptedAlgorithms=+ssh-rsa",
+		"Ciphers=+aes128-cbc,aes192-cbc,aes256-cbc,3des-cbc",
+		"MACs=+hmac-sha1",
+	}
 }

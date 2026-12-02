@@ -25,6 +25,9 @@ type Config struct {
 	// EnablePassword is the enable password, when the switch asks for
 	// one; may be empty.
 	EnablePassword string
+	// LegacySSH allows the old key exchanges, ssh-rsa host keys and CBC
+	// ciphers FastIron firmware needs.
+	LegacySSH bool
 	// IdleTimeout is how long the SSH session stays open with nothing to
 	// do; 0 closes it after every operation.
 	IdleTimeout time.Duration
@@ -62,6 +65,7 @@ type providerModel struct {
 
 	SessionIdleTimeout types.String `tfsdk:"session_idle_timeout"`
 	SaveConfig         types.Bool   `tfsdk:"save_config"`
+	LegacySSH          types.Bool   `tfsdk:"legacy_ssh"`
 }
 
 // New returns a constructor for the provider, as providerserver expects.
@@ -107,6 +111,12 @@ func (p *fastironProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 					stringFunc{desc: "must be a non-negative duration such as \"5s\"", check: validateIdleTimeout},
 				},
 			},
+			"legacy_ssh": schema.BoolAttribute{
+				Optional: true,
+				Description: "Allow the legacy SSH algorithms FastIron firmware needs and current clients disable: ssh-rsa (SHA-1) host keys, " +
+					"SHA-1 key exchanges, CBC ciphers and SHA-1 MACs. Defaults to true, since ICX firmware such as 08.0.95 offers nothing newer. " +
+					"May also be set with the FASTIRON_LEGACY_SSH environment variable.",
+			},
 			"save_config": schema.BoolAttribute{
 				Optional: true,
 				Description: "Save the running config to the startup config (`write memory`) once the changes Terraform makes are done, " +
@@ -146,6 +156,21 @@ func (p *fastironProvider) Configure(ctx context.Context, req provider.Configure
 		Password:       value("password", m.Password, "FASTIRON_PASSWORD"),
 		EnablePassword: value("enable_password", m.EnablePassword, "FASTIRON_ENABLE_PASSWORD"),
 		dial:           p.dial,
+	}
+	cfg.LegacySSH = true
+	switch {
+	case m.LegacySSH.IsUnknown():
+		resp.Diagnostics.AddAttributeError(path.Root("legacy_ssh"), "Unknown provider configuration",
+			"legacy_ssh is not known until apply. Set it statically or via the FASTIRON_LEGACY_SSH environment variable.")
+	case !m.LegacySSH.IsNull():
+		cfg.LegacySSH = m.LegacySSH.ValueBool()
+	case os.Getenv("FASTIRON_LEGACY_SSH") != "":
+		v, err := strconv.ParseBool(os.Getenv("FASTIRON_LEGACY_SSH"))
+		if err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root("legacy_ssh"), "Invalid provider configuration",
+				fmt.Sprintf("FASTIRON_LEGACY_SSH must be true or false, got %q", os.Getenv("FASTIRON_LEGACY_SSH")))
+		}
+		cfg.LegacySSH = v
 	}
 	idle := value("session_idle_timeout", m.SessionIdleTimeout, "FASTIRON_SESSION_IDLE_TIMEOUT")
 	switch {

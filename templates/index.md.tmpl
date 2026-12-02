@@ -21,7 +21,7 @@ picked up from the environment.
 
 The switch's SSH host key must already be trusted. It is checked
 against `~/.ssh/known_hosts`, or the file named by `FASTIRON_KNOWN_HOSTS`;
-`ssh-keyscan <host> >> ~/.ssh/known_hosts` adds it.
+`ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts` adds it.
 
 ## Example Usage
 

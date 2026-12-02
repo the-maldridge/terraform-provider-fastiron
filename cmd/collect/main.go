@@ -20,6 +20,10 @@
 //	FASTIRON_PORT         SSH port (default 22)
 //	FASTIRON_TRANSPORT    "ssh" (default, the built-in client) or "exec" (the
 //	                  system ssh binary, with your ~/.ssh/config)
+//	FASTIRON_LEGACY_SSH   "false" turns off the legacy SSH algorithms (ssh-rsa
+//	                      and friends), which are on by default
+//	FASTIRON_LEGACY_SSH   "false" turns off the legacy SSH algorithms (ssh-rsa
+//	                      and friends), which are on by default
 //	FASTIRON_KNOWN_HOSTS  known_hosts file (default ~/.ssh/known_hosts)
 //	FASTIRON_INTERFACE    interface to visit, unit/slot/port (default 1/1/1)
 //	FASTIRON_VLAN         VLAN to visit (default 1)
@@ -60,6 +64,9 @@ func main() {
 		EnablePassword: os.Getenv("FASTIRON_ENABLE_PASSWORD"),
 		Transport:      envOr("FASTIRON_TRANSPORT", client.TransportSSH),
 		KnownHosts:     os.Getenv("FASTIRON_KNOWN_HOSTS"),
+		// FastIron firmware needs the legacy algorithms; turn them off
+		// with FASTIRON_LEGACY_SSH=false.
+		Legacy: os.Getenv("FASTIRON_LEGACY_SSH") != "false",
 	}
 	out := os.Getenv("FASTIRON_OUT")
 	for name, v := range map[string]string{"FASTIRON_HOST": cfg.Host, "FASTIRON_USERNAME": cfg.Username, "FASTIRON_PASSWORD": cfg.Password, "FASTIRON_OUT": out} {

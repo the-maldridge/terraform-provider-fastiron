@@ -60,6 +60,7 @@ func dialSwitch(ctx context.Context, cfg *Config) (switchClient, error) {
 		Username:       cfg.Username,
 		Password:       cfg.Password,
 		EnablePassword: cfg.EnablePassword,
+		Legacy:         cfg.LegacySSH,
 		KnownHosts:     os.Getenv("FASTIRON_KNOWN_HOSTS"),
 	})
 	if err != nil {

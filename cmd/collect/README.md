@@ -34,13 +34,17 @@ export FASTIRON_PORT=22
 export FASTIRON_INTERFACE=1/1/1     # an existing port to visit
 export FASTIRON_VLAN=1              # an existing VLAN to visit
 export FASTIRON_TRANSPORT=ssh       # or "exec" for the system ssh
+export FASTIRON_LEGACY_SSH=true     # default; "false" disables ssh-rsa etc.
 export FASTIRON_KNOWN_HOSTS=...
 
 go run ./cmd/collect
 ```
 
 The host key must already be in known_hosts
-(`ssh-keyscan <host> >> ~/.ssh/known_hosts`).
+(`ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts`; ICX firmware
+offers an RSA host key). Legacy SSH algorithms (ssh-rsa, SHA-1 key
+exchanges, CBC ciphers) are on by default, because the firmware needs
+them; `FASTIRON_LEGACY_SSH=false` turns them off.
 
 Write outside the repository and review the output before copying it to
 `fixtures/fastiron_<name>/`. **Replace password hashes** (`username ...
