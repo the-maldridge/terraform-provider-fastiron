@@ -23,9 +23,11 @@ const (
 	ModeConfig = "configuration"
 )
 
-// Prompts. UNVERIFIED: these come from FastIron documentation, not from
-// a recording of a switch; PLAN.md lists what to check. A hostname
-// cannot contain "(" or ")", so the privileged prompt leaves them out of
+// Prompts, as recorded from an ICX7150-C12-POE on 08.0.95rT211 over SSH:
+// "SSH@icx00>", "SSH@icx00#", "SSH@icx00(config)#",
+// "SSH@icx00(config-vlan-1)#" and "SSH@icx00(config-if-e1000-1/1/1)#".
+// The "SSH@" prefix is the connection type, which is why the character
+// class allows "@". No space follows the prompt. A hostname cannot contain "(" or ")", so the privileged prompt leaves them out of
 // its character class and cannot match a configuration prompt.
 var (
 	userPrompt       = regexp.MustCompile(`[\w.\-@/: ]{1,63}>`)
@@ -34,7 +36,9 @@ var (
 )
 
 // failures are the substrings that mean the switch rejected a command.
-// UNVERIFIED; see PLAN.md.
+// The first three, and "Error -" ("Error - Invalid vlan 99999. Valid
+// range is between 1 and 4095"), were recorded. "Ambiguous input" was
+// not seen and is a guess.
 var failures = []string{
 	"Invalid input ->",
 	"Incomplete command.",
@@ -43,12 +47,14 @@ var failures = []string{
 }
 
 // enablePasswordPrompt is what "enable" asks when it needs a password.
-// UNVERIFIED.
+// UNVERIFIED: the recorded switch has no enable password and answers
+// "No password has been assigned yet..." with a privileged prompt.
 var enablePasswordPrompt = channel.Contains(`(?i)password:`)
 
-// platform describes FastIron. UNVERIFIED against hardware: it follows
-// the documented CLI of the ICX 7150 on 08.0.95, and the first recording
-// (see PLAN.md, segment 2) may change it.
+// platform describes FastIron as cmd/collect recorded it on an
+// ICX7150-C12-POE running 08.0.95rT211: a login lands at ">", "enable"
+// reaches "#", and "skip-page-display" turns the pager off. Only the
+// enable password prompt is a guess.
 //
 // enablePassword answers the prompt "enable" shows when the switch is
 // set up to ask for one; it may be empty.

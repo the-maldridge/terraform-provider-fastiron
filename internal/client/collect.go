@@ -32,12 +32,19 @@ func collectShows(o CollectOptions) [][2]string {
 		{"show_vlan_detail", "show vlan " + o.VLAN},
 		{"show_interfaces", "show interfaces brief"},
 		{"show_interface_detail", "show interfaces ethernet " + o.Interface},
-		{"show_ip_route", "show ip route"},
 		{"show_arp", "show arp"},
 		{"show_lldp_neighbors", "show lldp neighbors"},
 		{"show_lldp_local", "show lldp local-info"},
 		{"show_clock", "show clock"},
 		{"show_running_config_full", "show running-config"},
+		// Commands whose spelling is not yet known to work on this
+		// image. A switch that rejects one is not a failed collection:
+		// see show.
+		{"show_configuration", "show configuration"},
+		{"show_aaa", "show aaa"},
+		{"show_users", "show users"},
+		{"show_ip_ssh", "show ip ssh"},
+		{"show_dhcp_snooping_vlan", "show ip dhcp snooping vlan " + o.VLAN},
 	}
 }
 
@@ -96,12 +103,23 @@ func Collect(ctx context.Context, cl *Client, o CollectOptions) Collection {
 
 type collection struct {
 	Collection
-	ctx context.Context
-	cl  *Client
+	rejected strings.Builder
+	ctx      context.Context
+	cl       *Client
 }
 
 func (c *collection) show(file, cmd string) error {
 	out, err := c.cl.Show(c.ctx, cmd)
+	var rej *bowden.RejectedError
+	if errors.As(err, &rej) && strings.HasPrefix(file, "shows/") {
+		// This image does not know the command (an L2 image has no
+		// "show ip route"). Keep what it said, in rejected.log, so the
+		// spelling can be fixed from the recording; it does not fail
+		// the collection.
+		c.rejected.WriteString("=== " + cmd + " ===\n" + out + "\n")
+		c.Files["rejected.log"] = c.rejected.String()
+		return nil
+	}
 	if err != nil {
 		return err
 	}
