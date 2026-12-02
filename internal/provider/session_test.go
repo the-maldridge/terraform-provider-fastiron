@@ -633,3 +633,21 @@ func TestRedactConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestCloseSessions(t *testing.T) {
+	f := &fakeSwitch{shows: map[string]string{"show version": "v"}}
+	cfg := newFakeConfigIdle(f, time.Hour)
+	if err := useSwitch(context.Background(), cfg, func(s *session) error {
+		_, err := s.Show(context.Background(), "show version")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if f.closes != 0 {
+		t.Fatalf("closed %d times before CloseSessions; the session should be kept open", f.closes)
+	}
+	CloseSessions()
+	if f.closes != 1 || cfg.state.conn != nil {
+		t.Fatalf("closes = %d, conn = %v; want the kept-open session closed", f.closes, cfg.state.conn)
+	}
+}

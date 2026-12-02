@@ -10,6 +10,7 @@
 - `fastiron_interface` resource: port name, enabled, and DHCP snooping trust of one Ethernet port. Destroying it resets the port to its defaults.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.
 - Fix: changing `fastiron_hostname`'s `hostname` failed with "Provider produced inconsistent result after apply" (the id kept its old value in the plan).
+- Fix: a session kept open for reuse was abandoned when Terraform stopped the provider; on the serial console that left the console logged in. The provider now logs out on exit.
 - `legacy_ssh` provider option (default true) enables the SSH algorithms ICX firmware needs, such as ssh-rsa.
 - `serial_device` and `serial_baud` provider options: manage the switch over its serial console (login at the console prompt), for changes that may cut off the network path. The collector takes `FASTIRON_SERIAL_DEVICE` too.
 - Fix: the user exec prompt pattern matched the first piece of `Invalid input ->`, which a slow line (the console) delivers on its own.

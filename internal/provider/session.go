@@ -119,6 +119,28 @@ type switchState struct {
 	idleGen   uint64
 }
 
+// states are the switch states of every configured provider in this
+// process, so CloseSessions can reach them. Guarded by switchMu.
+var states []*switchState
+
+// CloseSessions logs out of every session still kept open, and keeps
+// none open from then on. The plugin's main calls it when Terraform
+// stops the plugin, which happens before an idle timeout runs out. Over
+// SSH an abandoned session ends with the connection; on the serial
+// console it would stay logged in for whoever uses the console next.
+func CloseSessions() {
+	switchMu.Lock()
+	defer switchMu.Unlock()
+	for _, st := range states {
+		st.idleGen++
+		if st.idleTimer != nil {
+			st.idleTimer.Stop()
+			st.idleTimer = nil
+		}
+		st.closeConn()
+	}
+}
+
 // closeConn closes and forgets the kept-open session, if any.
 func (st *switchState) closeConn() {
 	if st.conn == nil {
@@ -288,6 +310,7 @@ func useSwitch(ctx context.Context, cfg *Config, fn func(*session) error) error 
 
 	if cfg.state == nil {
 		cfg.state = &switchState{}
+		states = append(states, cfg.state)
 	}
 	st := cfg.state
 	// Cancel any pending idle close: bumping the generation makes a timer
