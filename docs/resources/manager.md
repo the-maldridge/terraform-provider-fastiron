@@ -3,12 +3,12 @@
 page_title: "fastiron_manager Resource - terraform-provider-fastiron"
 subcategory: ""
 description: |-
-  Configures the RUCKUS SmartZone / cloud management agent (manager). It is a singleton: settings left out take the value the switch has with no manager lines (agent enabled, registrar off, no port list), and destroying the resource puts them back to that. With registrar on, the switch looks for a controller on the internet every few minutes; enabled = false (manager disable) stops the agent. Changing port_list briefly disables the agent, because the switch only takes it while disabled.
+  Configures the RUCKUS SmartZone / cloud management agent (manager). It is a singleton: settings left out take the value the switch has with no manager lines (agent enabled, registrar off, no port list), and destroying the resource puts them back to that. With registrar on, the switch looks for a controller on the internet every few minutes; enabled = false (manager disable) stops the agent. Changing port_list disables the agent for the change, because the switch only takes it while disabled; re-enabling it afterwards takes about 70 seconds on icx00, which holds no manager disable that long.
 ---
 
 # fastiron_manager (Resource)
 
-Configures the RUCKUS SmartZone / cloud management agent (`manager`). It is a singleton: settings left out take the value the switch has with no `manager` lines (agent enabled, registrar off, no port list), and destroying the resource puts them back to that. With `registrar` on, the switch looks for a controller on the internet every few minutes; `enabled = false` (`manager disable`) stops the agent. Changing `port_list` briefly disables the agent, because the switch only takes it while disabled.
+Configures the RUCKUS SmartZone / cloud management agent (`manager`). It is a singleton: settings left out take the value the switch has with no `manager` lines (agent enabled, registrar off, no port list), and destroying the resource puts them back to that. With `registrar` on, the switch looks for a controller on the internet every few minutes; `enabled = false` (`manager disable`) stops the agent. Changing `port_list` disables the agent for the change, because the switch only takes it while disabled; re-enabling it afterwards takes about 70 seconds on icx00, which holds `no manager disable` that long.
 
 ## Example Usage
 

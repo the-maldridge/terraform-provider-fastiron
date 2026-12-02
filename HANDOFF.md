@@ -59,7 +59,7 @@ route`).
 | aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Verified on icx00 |
 | management-services | `fastiron_management_services` (`telnet`, `http`, `https`), singleton; defaults are the firmware's, so destroy turns telnet and HTTP on. SSH not managed. Verified on icx00 |
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
-| manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Not yet run through the provider on hardware |
+| manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -203,7 +203,14 @@ Initiated..."), `no manager disable` removes it. `manager port-list`
 in either form is refused unless disabled: "SZ is not in disabled state
 so unable to configure" (now a failure string). While disabled, `no
 manager port-list 987` removes the line (status then lists no port),
-and `manager port-list 987 4443` prints as given.
+and `manager port-list 987 4443` prints as given. Through the provider
+over SSH (twice): import with a clean plan; registrar host plus port
+list 987 4443, then back, each with a clean plan. Each apply takes
+about 73s: the switch holds `no manager disable` for 70s after a
+port-list change (transcript: every other line answers in ~60ms). The
+console hand run did not show it because 76s had passed between the
+disable and the re-enable. bowden has no command timeout, so the wait
+cannot fail an apply; it is bounded only by the context.
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and
