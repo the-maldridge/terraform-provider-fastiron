@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestProvider(t *testing.T) {
 			t.Errorf("resource %s has no id attribute; state from SDKv2 releases would not decode", name)
 		}
 	}
-	for _, name := range []string{} {
+	for _, name := range []string{"fastiron_version"} {
 		if _, ok := resp.DataSourceSchemas[name]; !ok {
 			t.Errorf("data source %s not registered", name)
 		}
@@ -253,5 +254,61 @@ func TestConfigureLegacySSH(t *testing.T) {
 				t.Fatalf("LegacySSH = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestVersionDataSourceRead reads the data source through the provider
+// server against a fake switch serving the recorded show version.
+func TestVersionDataSourceRead(t *testing.T) {
+	ctx := context.Background()
+	out, err := os.ReadFile("../../fixtures/fastiron_icx00/show_version.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeSwitch{shows: map[string]string{"show version": string(out)}}
+	server, err := providerserver.NewProtocol6WithError(&fastironProvider{version: "test", dial: f.dial})()
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cresp, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{
+		Config: dynamicValue(t, schemas.Provider.ValueType(), map[string]string{"host": "fake", "username": "u", "password": "p"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOnDiags(t, "ConfigureProvider", cresp.Diagnostics)
+
+	typ := schemas.DataSourceSchemas["fastiron_version"].ValueType()
+	resp, err := server.ReadDataSource(ctx, &tfprotov6.ReadDataSourceRequest{
+		TypeName: "fastiron_version",
+		Config:   dynamicValue(t, typ, nil),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failOnDiags(t, "ReadDataSource", resp.Diagnostics)
+	raw, err := resp.State.Unmarshal(typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var attrs map[string]tftypes.Value
+	if err := raw.As(&attrs); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"id": "08.0.95rT211", "version": "08.0.95rT211", "model": "ICX7150-C12-POE",
+		"image_label": "SPS08095r", "software_package": "BASE_SOFT_PACKAGE",
+	} {
+		var got string
+		if err := attrs[name].As(&got); err != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", name, got, err, want)
+		}
+	}
+	if n := f.count("show version"); n != 1 {
+		t.Errorf("show version ran %d times, want 1", n)
 	}
 }
