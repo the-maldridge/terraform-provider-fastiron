@@ -94,7 +94,7 @@ New facts that change the design:
 
 - **`show running-config` masks the user password**
   (`username super password .....`), as does `show configuration`.
-  `show users` prints it: `super  $1$y2Riz...  enabled  0  enabled  Never`
+  `show users` prints it: `super  $1$...  enabled  0  enabled  Never`
   (name, hash, encrypt, priv, status, expire). `fastiron_user` reads the
   hash from there, so the `password_hash` design in section 4 works with
   drift detection. Writing it is still to be verified (`username super

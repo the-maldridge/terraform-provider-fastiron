@@ -236,7 +236,7 @@ func tfIntSet(vals ...int64) tftypes.Value {
 	return tftypes.NewValue(tftypes.Set{ElementType: tftypes.Number}, elems)
 }
 
-// asString, asBool and asInt decode a single attribute value.
+// asString, asBool and asStrings decode a single attribute value.
 func asString(t *testing.T, v tftypes.Value) string {
 	t.Helper()
 	var s string

@@ -40,6 +40,10 @@ func emulate(f *fakeSwitch, ignore ...string) {
 			if skip {
 				continue
 			}
+			if strings.HasPrefix(line, "username ") || strings.HasPrefix(line, "no username ") {
+				rc = emuUser(f, rc, line)
+				continue
+			}
 			var err error
 			rc, err = e.apply(rc, line)
 			if err != nil {
@@ -473,4 +477,39 @@ func emuManagementService(rc, line string) string {
 		return rc
 	}
 	return addRootLine(rc, line)
+}
+
+var emuUserRe = regexp.MustCompile(`^username (\S+) privilege (\d+) password 8 (\S+)$`)
+
+// emuUser applies "username N privilege P password 8 H" or "no username
+// N" to both "show users" and the running config, which masks the hash
+// and leaves out privilege 0, as on icx00.
+func emuUser(f *fakeSwitch, rc, line string) string {
+	name, priv, hash := "", "", ""
+	if m := emuUserRe.FindStringSubmatch(line); m != nil {
+		name, priv, hash = m[1], m[2], m[3]
+	} else {
+		name = strings.TrimPrefix(line, "no username ")
+	}
+	drop := func(text, prefix string) string {
+		var kept []string
+		for _, l := range strings.SplitAfter(text, "\n") {
+			if !strings.HasPrefix(l, prefix) {
+				kept = append(kept, l)
+			}
+		}
+		return strings.Join(kept, "")
+	}
+	users := drop(f.shows["show users"], fmt.Sprintf("%-48s", name))
+	rc = drop(rc, "username "+name+" ")
+	if hash != "" {
+		users = strings.TrimRight(users, "\r\n") + "\r\n" + fmt.Sprintf("%-48s%-35s%-10s%-5s%s", name, hash, "enabled", priv, "enabled  Never") + "\r\n"
+		rcLine := "username " + name + " password ....."
+		if priv != "0" {
+			rcLine = "username " + name + " privilege " + priv + " password ....."
+		}
+		rc = addRootLine(rc, rcLine)
+	}
+	f.shows["show users"] = users
+	return rc
 }

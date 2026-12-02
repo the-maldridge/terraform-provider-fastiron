@@ -14,6 +14,8 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 	ifaces := func(s string) error { _, err := ParseRunningConfigInterfaces(s); return err }
 	snooping := func(s string) error { _, err := ParseRunningConfigDHCPSnooping(s); return err }
 	aaa := func(s string) error { _, err := ParseRunningConfigAAA(s); return err }
+	users := func(s string) error { _, err := ParseShowUsers(s); return err }
+	usersHeader := "Username                                        Password                           Encrypt   Priv Status   Expire Time\n"
 
 	tests := map[string]struct {
 		parse func(string) error
@@ -26,6 +28,8 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		"vlan untagged":       {vlans, "vlan 10 by port\n untagged \nend\n", "untagged"},
 		"interface header":    {ifaces, "interface ethernet 1/3\nend\n", "interface ethernet 1/3"},
 		"interface port-name": {ifaces, "interface ethernet 1/3/1\n port-name\nend\n", "port-name"},
+		"users row cut":       {users, usersHeader + "super                                           $1$y2Ri\n", "$1$y2Ri"},
+		"users hash cut":      {users, usersHeader + "super                                           $1$abcdefgh$0123 enabled   0    enabled  Never\n", "$1$abcdefgh$0123"},
 		"aaa login empty":     {aaa, "aaa authentication login default\nend\n", "aaa authentication login default"},
 		"aaa login cut":       {aaa, "aaa authentication login default loc\nend\n", "loc"},
 		"aaa web cut":         {aaa, "aaa authentication web-server default radius lo\nend\n", "radius lo"},
