@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -216,7 +217,19 @@ func (s *session) SendConfig(ctx context.Context, input string) error {
 	if err != nil {
 		return err
 	}
+	tflog.Debug(ctx, "fastiron: sending config", map[string]any{"config": redactConfig(input)})
 	return s.fail(cl.SendConfig(ctx, input))
+}
+
+// passwordArg matches a password argument in a config line, with the
+// optional encryption level before it ("password 8 $1$...").
+var passwordArg = regexp.MustCompile(`(?m)\b(password\s+(?:\d+\s+)?)\S+`)
+
+// redactConfig returns config input fit for a log: password arguments,
+// hashed or not, are replaced, including those of commands ending in
+// "-password" ("enable super-user-password").
+func redactConfig(input string) string {
+	return passwordArg.ReplaceAllString(input, "${1}<redacted>")
 }
 
 // save writes the running config to the startup config. A session

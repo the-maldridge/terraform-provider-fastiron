@@ -620,3 +620,16 @@ func TestSaveConfigAfterFailedChange(t *testing.T) {
 		t.Fatalf("dials = %d, want 2 (the failed session is not reused)", dials)
 	}
 }
+
+func TestRedactConfig(t *testing.T) {
+	for in, want := range map[string]string{
+		"vlan 10 name LAN by port":              "vlan 10 name LAN by port",
+		"username super password 8 $1$abc$def":  "username super password 8 <redacted>",
+		"username bob password secret\nvlan 10": "username bob password <redacted>\nvlan 10",
+		"enable super-user-password s3cret":     "enable super-user-password <redacted>",
+	} {
+		if got := redactConfig(in); got != want {
+			t.Errorf("redactConfig(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

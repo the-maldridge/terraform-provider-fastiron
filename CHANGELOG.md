@@ -7,3 +7,4 @@
 - `fastiron_hostname` resource. Destroying it runs `no hostname`, which reverts to the firmware default.
 - `fastiron_vlan` resource. A port that moves between VLANs as untagged is first removed from the VLAN it leaves, because FastIron refuses a port untagged in two VLANs.
 - `legacy_ssh` provider option (default true) enables the SSH algorithms ICX firmware needs, such as ssh-rsa.
+- Debug logs (`TF_LOG_PROVIDER=DEBUG`) show the config sent to the switch, with password arguments redacted.
