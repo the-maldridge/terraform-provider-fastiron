@@ -1,0 +1,30 @@
+---
+page_title: "Ruckus FastIron Provider"
+description: |-
+  Configures Ruckus FastIron (ICX) switches
+---
+
+
+
+# FastIron Provider
+
+This provider configures Ruckus FastIron (ICX) switches. It targets the
+ICX 7150 on FastIron 08.0.95; other models are untested.
+
+The provider logs into the switch using SSH and invokes config mode,
+so the user you configure will need to be privileged. If the login
+lands in user exec (`>`), the provider runs `enable`, answering with
+`enable_password` when the switch asks. Rather than passing provider
+config in-line, you may also use `FASTIRON_HOST`, `FASTIRON_USERNAME`,
+`FASTIRON_PASSWORD` and `FASTIRON_ENABLE_PASSWORD`, which will be
+picked up from the environment.
+
+The switch's SSH host key must already be trusted. It is checked
+against `~/.ssh/known_hosts`, or the file named by `FASTIRON_KNOWN_HOSTS`;
+`ssh-keyscan <host> >> ~/.ssh/known_hosts` adds it.
+
+## Example Usage
+
+{{ tffile "examples/provider/provider_config.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}
