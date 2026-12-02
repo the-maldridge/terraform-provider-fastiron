@@ -56,7 +56,7 @@ route`).
 | serial-console | `serial_device`/`serial_baud` (provider), `FASTIRON_SERIAL_DEVICE` (collector): sessions over the console, with in-band login. Recorded as `fixtures/fastiron_icx00_console/` (domain and `show users` hash scrubbed). Fixed the user exec prompt matching `Invalid input ->` |
 | interface | `fastiron_interface` (`port`, `name`, `enabled`, `dhcp_snooping_trust`); adopts the port, unset settings held at defaults, destroy resets them. Verified on icx00 (1/1/11) |
 | dhcp-snooping | `fastiron_dhcp_snooping` (`vlans`), singleton; one VLAN per line, read back. `relay` (Option 82) not covered. Verified on icx00 |
-| aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Not yet run on hardware |
+| aaa | `fastiron_aaa` (`login`, `web_server` method lists, `login_privilege_mode`, `enable_console`), singleton; a changed list is written over the old one. `enable`/`snmp-server`/`dot1x` lists not managed. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -153,7 +153,18 @@ DHCP snooping, over SSH (2026-12-02; ended identical to the start):
 10 15 25` (one sorted line) and `show ip dhcp snooping vlan 1` says
 `Enabled`; `no ip dhcp snooping vlan 1` takes it out. A VLAN that does
 not exist (40) is accepted and listed. The CLI help says `vlan` takes
-lists and `to` ranges; the only other option is `relay` (Option 82). `show interfaces
+lists and `to` ranges; the only other option is `relay` (Option 82).
+
+AAA, over SSH (2026-12-02; ended identical to the start; `enable aaa
+console` never touched): a list line replaces the old list in place
+(`aaa authentication web-server default radius local`); `no aaa
+authentication web-server default radius local` removes it; a login
+list of `local radius` keeps SSH logins working; with `aaa
+authentication login privilege-mode` an SSH login lands at
+`SSH@icx00#` and the provider skips `enable`. CLI help: methods are
+`enable line local none radius tacacs tacacs+`; `aaa authentication`
+also has `enable`, `snmp-server`, `dot1x` lists; `enable aaa ?` offers
+only `console`. Aside: icx00's clock reads Jan 2025 (no NTP). `show interfaces
 ethernet` then says `is disabled` and `Port name is tf test`.
 
 ## Unverified (needs hardware, ask first)
@@ -165,10 +176,6 @@ ethernet` then says `is disabled` and `Port name is tf test`.
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
 - Interface: the port-name length limit (64 assumed).
-- AAA: that a list line replaces the old list, and the `no` form of a
-  list (`no aaa authentication web-server default local` assumed).
-  `aaa authentication login default ?` lists `enable line local none
-  radius tacacs tacacs+`; `enable aaa ?` only `console`.
 
 ## Hardware access from the bastion machine
 

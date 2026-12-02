@@ -415,9 +415,10 @@ func emuDHCPSnooping(rc, line string) (string, error) {
 }
 
 // emuAAA applies an AAA line. A list line replaces the list of the same
-// kind ("aaa authentication login default ..."); "no" removes the line
-// it names, whatever methods follow (assumed). Other lines are added or
-// removed as they are.
+// kind ("aaa authentication login default ..."), as on icx00; "no"
+// removes the line it names (icx00 took the full list after "no"; the
+// emulator does not insist on it). Other lines are added or removed as
+// they are.
 func emuAAA(rc, line string) string {
 	remove := strings.HasPrefix(line, "no ")
 	line = strings.TrimPrefix(line, "no ")
