@@ -6,7 +6,9 @@
 - `fastiron_version` data source.
 - `fastiron_hostname` resource. Destroying it runs `no hostname`, which reverts to the firmware default.
 - `fastiron_vlan` resource. A port that moves between VLANs as untagged is first removed from the VLAN it leaves, because FastIron refuses a port untagged in two VLANs.
-- `fastiron_management_vlan` resource: which VLAN carries `management-vlan`. The VLAN must exist; a new one is marked before the old one is unmarked.
+- `fastiron_management_vlan` resource: which VLAN carries `management-vlan`. The VLAN must exist. FastIron refuses a second management VLAN, so a change unmarks the old VLAN first; the switch's address moves with it, so change it over the console.
+- `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.
+- Fix: changing `fastiron_hostname`'s `hostname` failed with "Provider produced inconsistent result after apply" (the id kept its old value in the plan).
 - `legacy_ssh` provider option (default true) enables the SSH algorithms ICX firmware needs, such as ssh-rsa.
 - `serial_device` and `serial_baud` provider options: manage the switch over its serial console (login at the console prompt), for changes that may cut off the network path. The collector takes `FASTIRON_SERIAL_DEVICE` too.
 - Fix: the user exec prompt pattern matched the first piece of `Invalid input ->`, which a slow line (the console) delivers on its own.

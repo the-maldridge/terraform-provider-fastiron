@@ -34,11 +34,6 @@ type fakeSwitch struct {
 	// returned from SendConfig, like a line the switch rejects.
 	onConfigErr func(input string) error
 
-	// managementMoves makes the emulator (see emulate) move the
-	// management-vlan mark when another VLAN takes it, instead of
-	// leaving both marked. Which the switch does is not verified.
-	managementMoves bool
-
 	// saveErr, if set, fails every Save.
 	saveErr error
 

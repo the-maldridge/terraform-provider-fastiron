@@ -54,7 +54,7 @@ route`).
 | vlan | `fastiron_vlan` (`vlan_id`, `name`, `tagged_ports`, `untagged_ports`); verified on icx00 |
 | send-config-log | debug log of every config sent, password arguments redacted |
 | serial-console | `serial_device`/`serial_baud` (provider), `FASTIRON_SERIAL_DEVICE` (collector): sessions over the console, with in-band login. Recorded as `fixtures/fastiron_icx00_console/` (domain and `show users` hash scrubbed). Fixed the user exec prompt matching `Invalid input ->` |
-| management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; marks the new VLAN, then unmarks the old one if it is still marked; delete is `no management-vlan`, read back. Not yet run on hardware |
+| management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
 `tfplugindocs` on PATH; do not hand-edit `docs/`).
@@ -125,6 +125,20 @@ off; the running config was left identical to where it started.
 - After each step a plan shows no changes.
 - `show vlan N` for a missing VLAN: `Error - port-vlan 40 does not exist.`
 
+Management VLAN, over the console (2026-12-02, with the owner's
+permission; ended identical to the start):
+
+- `management-vlan` in a second VLAN is refused:
+  `ERROR: MANAGEMENT VLAN has been configured as 10` (now a failure
+  string). The resource unmarks the old VLAN, then marks the new one.
+- Marking prints `Out of band management interface untagged with VLAN
+  10` / `Management VLAN Configured. Clearing IPv4 ARP, IPv6 Neighbor`.
+- The DHCP address and gateway follow the management VLAN: with VLAN 10
+  marked, 172.16.34.10 stopped answering (ping, SSH); only the console
+  reached the switch. With none marked, it still answers, and the
+  gateway shows as a global `ip default-gateway 172.16.34.1 dynamic`.
+- `no management-vlan` asks nothing.
+
 ## Unverified (needs hardware, ask first)
 
 - Adding a port to a VLAN it is already tagged in (assumed refused).
@@ -133,11 +147,6 @@ off; the running config was left identical to where it started.
 - The enable password prompt text (`password:` guess).
 - `hostname X` / `no hostname` behaviour and the post-delete prompt.
 - `username X password 8 <hash>`.
-- `management-vlan` on a second VLAN: does the mark move by itself, or
-  stay on both, or is it refused? The resource handles the first two;
-  the emulator's `managementMoves` models either. Testing it on icx00
-  risks the management path (VLAN 30, over 1/3/1, the only link up), so
-  agree a plan with the owner first. `no management-vlan` likewise.
 
 ## Hardware access from the bastion machine
 

@@ -24,14 +24,14 @@ import (
 // already a member of VLAN 999"), "no vlan N" asks no question, and the
 // default VLAN lets go of a port without being asked (both checked on
 // icx00). That a port already a member of the same VLAN is refused the
-// same way is a guess. "management-vlan" marks the VLAN of the context;
-// whether the mark leaves the VLAN that had it is set by
-// f.managementMoves, because that is not verified either.
+// same way is a guess. "management-vlan" marks the VLAN of the context,
+// and is refused while another VLAN has the mark ("ERROR: MANAGEMENT
+// VLAN has been configured as 10"), as recorded on icx00.
 func emulate(f *fakeSwitch, ignore ...string) {
 	f.onConfigErr = func(input string) error {
 		rc := f.shows["show running-config"]
 		defer func() { f.shows["show running-config"] = rc }()
-		e := &emuVLANs{managementMoves: f.managementMoves}
+		e := &emuVLANs{}
 		for _, line := range strings.Split(input, "\n") {
 			skip := false
 			for _, ig := range ignore {
@@ -59,8 +59,7 @@ var (
 // emuVLANs is the state of one emulated session: the VLAN context the
 // session is in.
 type emuVLANs struct {
-	ctx             int
-	managementMoves bool
+	ctx int
 }
 
 // emuVLAN is a VLAN block of the emulated config.
@@ -115,12 +114,13 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 	if line == "management-vlan" || line == "no management-vlan" {
 		vlans, rest := emuSplitVLANs(rc)
 		for id, v := range vlans {
-			if id == e.ctx || (line == "management-vlan" && e.managementMoves) {
-				v.other = slices.DeleteFunc(v.other, func(o string) bool { return o == "management-vlan" })
+			if line == "management-vlan" && id != e.ctx && slices.Contains(v.other, "management-vlan") {
+				return rc, fmt.Errorf("ERROR: MANAGEMENT VLAN has been configured as %d", id)
 			}
 		}
+		v := vlans[e.ctx]
+		v.other = slices.DeleteFunc(v.other, func(o string) bool { return o == "management-vlan" })
 		if line == "management-vlan" {
-			v := vlans[e.ctx]
 			v.other = append([]string{"management-vlan"}, v.other...)
 		}
 		return emuJoinVLANs(rest, vlans), nil

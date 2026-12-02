@@ -2,6 +2,7 @@ package client
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -37,4 +38,16 @@ func TestPrompts(t *testing.T) {
 			t.Errorf("%q against %s = %v, want %v", tc.line, tc.re, got, tc.want)
 		}
 	}
+}
+
+// TestManagementVLANRefusalFails checks the switch's refusal of a second
+// management VLAN, as recorded on icx00's console, counts as a failure.
+func TestManagementVLANRefusalFails(t *testing.T) {
+	out := "management-vlan\r\nERROR: MANAGEMENT VLAN has been configured as 10\r\n"
+	for _, f := range failures {
+		if strings.Contains(out, f) {
+			return
+		}
+	}
+	t.Fatalf("no failure string matches %q", out)
 }

@@ -144,6 +144,41 @@ func (ts *testServer) apply(typ string, prior, planned *tfprotov6.DynamicValue) 
 	return resp
 }
 
+// planApply plans config against prior as Terraform does, applies the
+// plan, and checks the result against it as Terraform does: every value
+// the plan knew must come back unchanged. It returns the new state.
+func (ts *testServer) planApply(typ string, prior, config *tfprotov6.DynamicValue) map[string]tftypes.Value {
+	ts.t.Helper()
+	ot := ts.resourceType(typ)
+	pr, err := ts.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
+		TypeName:         typ,
+		PriorState:       prior,
+		ProposedNewState: config,
+		Config:           config,
+	})
+	if err != nil {
+		ts.t.Fatalf("PlanResourceChange %s: %v", typ, err)
+	}
+	failOnDiags(ts.t, "plan "+typ, pr.Diagnostics)
+	ar, err := ts.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+		TypeName:     typ,
+		PriorState:   prior,
+		PlannedState: pr.PlannedState,
+		Config:       config,
+	})
+	if err != nil {
+		ts.t.Fatalf("ApplyResourceChange %s: %v", typ, err)
+	}
+	failOnDiags(ts.t, "apply "+typ, ar.Diagnostics)
+	planned, got := ts.attrs(ot, pr.PlannedState), ts.attrs(ot, ar.NewState)
+	for name, pv := range planned {
+		if pv.IsFullyKnown() && !pv.Equal(got[name]) {
+			ts.t.Fatalf("%s: inconsistent result after apply: %s was planned as %v, applied as %v", typ, name, pv, got[name])
+		}
+	}
+	return got
+}
+
 // read runs ReadResource on a state holding only the given attributes and
 // returns the new state as attribute values, or nil if the resource was
 // removed.

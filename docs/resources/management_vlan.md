@@ -3,12 +3,12 @@
 page_title: "fastiron_management_vlan Resource - terraform-provider-fastiron"
 subcategory: ""
 description: |-
-  Chooses the management VLAN, the one VLAN marked management-vlan in the running config. It is a singleton: the switch has at most one. The VLAN must already exist; reference a fastiron_vlan resource's vlan_id so Terraform creates it first. Changing or destroying this resource changes which VLAN the switch is managed through, and can cut off the connection Terraform uses.
+  Chooses the management VLAN, the one VLAN marked management-vlan in the running config. It is a singleton: the switch has at most one. The VLAN must already exist; reference a fastiron_vlan resource's vlan_id so Terraform creates it first. Changing or destroying this resource changes which VLAN the switch is managed through, and with it the switch's IP address (the DHCP-learned address and default gateway follow the management VLAN): the switch is no longer reachable on the old network. FastIron refuses to mark a second VLAN, so a change first unmarks the old VLAN, leaving the switch briefly without a management VLAN. Make such changes over the console (the provider's serial_device), not over SSH to the address that is about to go away.
 ---
 
 # fastiron_management_vlan (Resource)
 
-Chooses the management VLAN, the one VLAN marked `management-vlan` in the running config. It is a singleton: the switch has at most one. The VLAN must already exist; reference a `fastiron_vlan` resource's `vlan_id` so Terraform creates it first. Changing or destroying this resource changes which VLAN the switch is managed through, and can cut off the connection Terraform uses.
+Chooses the management VLAN, the one VLAN marked `management-vlan` in the running config. It is a singleton: the switch has at most one. The VLAN must already exist; reference a `fastiron_vlan` resource's `vlan_id` so Terraform creates it first. Changing or destroying this resource changes which VLAN the switch is managed through, and with it the switch's IP address (the DHCP-learned address and default gateway follow the management VLAN): the switch is no longer reachable on the old network. FastIron refuses to mark a second VLAN, so a change first unmarks the old VLAN, leaving the switch briefly without a management VLAN. Make such changes over the console (the provider's `serial_device`), not over SSH to the address that is about to go away.
 
 ## Example Usage
 

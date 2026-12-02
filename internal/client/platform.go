@@ -56,6 +56,10 @@ var failures = []string{
 	// another: "Port(s) ethe 1/1/1  are already a member of VLAN 999".
 	// It carries no "Error" or "Invalid input" prefix.
 	"are already a member of VLAN",
+	// Recorded on icx00's console: "management-vlan" in a second VLAN
+	// is refused with "ERROR: MANAGEMENT VLAN has been configured as
+	// 10". Note the case and the colon; "Error -" does not catch it.
+	"ERROR:",
 }
 
 // enablePasswordPrompt is what "enable" asks when it needs a password.
@@ -155,9 +159,8 @@ var (
 	consoleLoginName  = channel.Contains(`Please Enter Login Name:`)
 	consolePassword   = channel.Contains(`Please Enter Password:`)
 	// consoleMore is the pager of a session someone left mid-output,
-	// which Ctrl-C quits. UNVERIFIED: the text ("--More--, next page:
-	// Space, next line: Return key, quit: Control-c") is from memory,
-	// not recorded.
+	// which Ctrl-C quits: "--More--, next page: Space, next line:
+	// Return key, quit: Control-c", as recorded on icx00's console.
 	consoleMore = channel.Contains(`--More--`)
 )
 

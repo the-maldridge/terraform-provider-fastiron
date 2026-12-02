@@ -9,8 +9,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -45,15 +43,15 @@ func (r *managementVLANResource) Schema(_ context.Context, _ resource.SchemaRequ
 		Description: "Chooses the management VLAN, the one VLAN marked `management-vlan` in the running config. " +
 			"It is a singleton: the switch has at most one. The VLAN must already exist; " +
 			"reference a `fastiron_vlan` resource's `vlan_id` so Terraform creates it first. " +
-			"Changing or destroying this resource changes which VLAN the switch is managed through, " +
-			"and can cut off the connection Terraform uses.",
+			"Changing or destroying this resource changes which VLAN the switch is managed through, and with it the switch's IP address " +
+			"(the DHCP-learned address and default gateway follow the management VLAN): the switch is no longer reachable on the old network. " +
+			"FastIron refuses to mark a second VLAN, so a change first unmarks the old VLAN, leaving the switch briefly without a management VLAN. " +
+			"Make such changes over the console (the provider's `serial_device`), not over SSH to the address that is about to go away.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "The management VLAN identifier, as a string.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
+				// No UseStateForUnknown: the id changes with the value.
 			},
 			"vlan_id": schema.Int64Attribute{
 				Required:    true,
@@ -85,33 +83,28 @@ func readManagementVLAN(ctx context.Context, cl *session) (map[int]client.VLANCo
 	return vlans, id, err
 }
 
-// setManagementVLAN makes id the management VLAN. The new VLAN is marked
-// before the old one is unmarked, so the switch is never left without a
-// management VLAN part way. Whether marking a second VLAN moves the mark
-// by itself is not verified, so the old VLAN is unmarked only if the
-// read-back still shows it marked.
+// setManagementVLAN makes id the management VLAN. The switch refuses a
+// second one ("ERROR: MANAGEMENT VLAN has been configured as 10"), so the
+// VLAN that has the mark loses it first, and the switch is without a
+// management VLAN until the new one is marked. Then it reads back.
 func setManagementVLAN(ctx context.Context, cl *session, id int) error {
-	vlans, err := readVLANs(ctx, cl)
+	vlans, current, err := readManagementVLAN(ctx, cl)
 	if err != nil {
 		return err
 	}
 	if _, ok := vlans[id]; !ok {
 		return fmt.Errorf("fastiron: VLAN %d does not exist; create it first (fastiron_vlan)", id)
 	}
-	if !vlans[id].Management {
-		if err := cl.SendConfig(ctx, client.BuildManagementVLANConfig(id, true)); err != nil {
-			return err
-		}
-		if vlans, err = readVLANs(ctx, cl); err != nil {
+	if current == id {
+		return nil
+	}
+	if current != 0 {
+		if err := cl.SendConfig(ctx, client.BuildManagementVLANConfig(current, false)); err != nil {
 			return err
 		}
 	}
-	for other, v := range vlans {
-		if other != id && v.Management {
-			if err := cl.SendConfig(ctx, client.BuildManagementVLANConfig(other, false)); err != nil {
-				return err
-			}
-		}
+	if err := cl.SendConfig(ctx, client.BuildManagementVLANConfig(id, true)); err != nil {
+		return err
 	}
 	_, got, err := readManagementVLAN(ctx, cl)
 	if err != nil {

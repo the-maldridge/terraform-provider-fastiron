@@ -78,33 +78,26 @@ func TestManagementVLANResourceCreateAlreadySet(t *testing.T) {
 	}
 }
 
-// Moving the mark works whether the switch moves it by itself or leaves
-// the old VLAN marked too, and marks the new VLAN before unmarking the
-// old one.
+// Moving the mark unmarks the old VLAN first: the switch refuses a
+// second management VLAN.
 func TestManagementVLANResourceUpdate(t *testing.T) {
-	for _, moves := range []bool{false, true} {
-		f := fixtureSwitch(t)
-		f.managementMoves = moves
-		emulate(f)
-		ts := newTestServer(t, f)
-		ot := ts.resourceType("fastiron_management_vlan")
-		prior := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(30), "id": tfString("30")})
-		plan := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(10), "id": tfString("30")})
-		resp := ts.apply("fastiron_management_vlan", prior, plan)
-		failOnDiags(t, "update", resp.Diagnostics)
-		want := []string{"vlan 10\nmanagement-vlan\nexit"}
-		if !moves {
-			want = append(want, "vlan 30\nno management-vlan\nexit")
-		}
-		if got := strings.Join(f.config, "|"); got != strings.Join(want, "|") {
-			t.Fatalf("moves=%v: sent %q, want %q", moves, got, want)
-		}
-		if got := managementOf(t, f); got != 10 {
-			t.Fatalf("moves=%v: management VLAN = %d, want 10", moves, got)
-		}
-		if state := ts.attrs(ot, resp.NewState); asString(t, state["id"]) != "10" {
-			t.Fatalf("moves=%v: state = %v", moves, state)
-		}
+	f := fixtureSwitch(t)
+	emulate(f)
+	ts := newTestServer(t, f)
+	ot := ts.resourceType("fastiron_management_vlan")
+	prior := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(30), "id": tfString("30")})
+	plan := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(10), "id": tfString("30")})
+	resp := ts.apply("fastiron_management_vlan", prior, plan)
+	failOnDiags(t, "update", resp.Diagnostics)
+	want := "vlan 30\nno management-vlan\nexit|vlan 10\nmanagement-vlan\nexit"
+	if got := strings.Join(f.config, "|"); got != want {
+		t.Fatalf("sent %q, want %q", got, want)
+	}
+	if got := managementOf(t, f); got != 10 {
+		t.Fatalf("management VLAN = %d, want 10", got)
+	}
+	if state := ts.attrs(ot, resp.NewState); asString(t, state["id"]) != "10" {
+		t.Fatalf("state = %v", state)
 	}
 }
 
@@ -172,5 +165,38 @@ func TestManagementVLANResourceDeleteNotApplied(t *testing.T) {
 	resp := ts.apply("fastiron_management_vlan", prior, ts.null(ot))
 	if len(resp.Diagnostics) == 0 {
 		t.Fatal("delete succeeded though VLAN 30 is still marked")
+	}
+}
+
+// A switch that keeps the old mark refuses the new one; the apply must
+// fail on the refusal, as it did not on icx00 before "ERROR:" was a
+// failure string.
+func TestManagementVLANResourceUpdateRefused(t *testing.T) {
+	f := fixtureSwitch(t)
+	emulate(f, "no management-vlan")
+	ts := newTestServer(t, f)
+	ot := ts.resourceType("fastiron_management_vlan")
+	prior := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(30), "id": tfString("30")})
+	plan := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(10), "id": tfString("30")})
+	resp := ts.apply("fastiron_management_vlan", prior, plan)
+	if len(resp.Diagnostics) == 0 || !strings.Contains(resp.Diagnostics[0].Detail, "configured as 30") {
+		t.Fatalf("diagnostics = %v, want the refusal", resp.Diagnostics)
+	}
+	if got := managementOf(t, f); got != 30 {
+		t.Fatalf("management VLAN = %d, want 30 kept", got)
+	}
+}
+
+// Through plan and apply, as Terraform runs it: the id follows vlan_id,
+// so a change must not plan the old id.
+func TestManagementVLANResourcePlanUpdate(t *testing.T) {
+	f := fixtureSwitch(t)
+	emulate(f)
+	ts := newTestServer(t, f)
+	ot := ts.resourceType("fastiron_management_vlan")
+	prior := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(30), "id": tfString("30")})
+	config := ts.object(ot, map[string]tftypes.Value{"vlan_id": tfInt(10), "id": tftypes.NewValue(tftypes.String, nil)})
+	if got := ts.planApply("fastiron_management_vlan", prior, config); asString(t, got["id"]) != "10" {
+		t.Fatalf("state = %v, want id 10", got)
 	}
 }

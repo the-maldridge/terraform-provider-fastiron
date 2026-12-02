@@ -179,3 +179,17 @@ func TestHostnameResourceDeleteNotApplied(t *testing.T) {
 		t.Fatal("delete succeeded though the hostname is still set")
 	}
 }
+
+// Through plan and apply, as Terraform runs it: the id is the hostname,
+// so a rename must not plan the old id.
+func TestHostnameResourcePlanUpdate(t *testing.T) {
+	f := fixtureSwitch(t)
+	emulate(f)
+	ts := newTestServer(t, f)
+	ot := ts.resourceType("fastiron_hostname")
+	prior := ts.object(ot, map[string]tftypes.Value{"hostname": tfString("icx00"), "id": tfString("icx00")})
+	config := ts.object(ot, map[string]tftypes.Value{"hostname": tfString("icx01"), "id": tftypes.NewValue(tftypes.String, nil)})
+	if got := ts.planApply("fastiron_hostname", prior, config); asString(t, got["id"]) != "icx01" {
+		t.Fatalf("state = %v, want id icx01", got)
+	}
+}
