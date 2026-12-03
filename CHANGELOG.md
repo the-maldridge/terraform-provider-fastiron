@@ -18,6 +18,7 @@
 - `fastiron_interfaces` data source: every data port (name, enabled, link, speed, duplex, STP state, PVID, MAC, LAG) and every LAG.
 - `fastiron_ntp` resource: timezone (`clock timezone`), `clock summer-time` and the servers of the `ntp` block.
 - `fastiron_snmp_community` resource: an SNMP community (`ro` or `rw`). The switch masks communities, so only the presence of one with the access is read; the string is redacted from logs and errors.
+- `fastiron_igmp_snooping` resource: IGMP snooping per VLAN (`multicast passive|active`, `multicast version`).
 - `fastiron_enable_password` resource: the super-user enable password, as an MD5-crypt hash; refuses a hash the provider's own `enable_password` does not match. The `enable_password` login path is now verified on hardware.
 - Provider setting `previous_enable_password` (`FASTIRON_PREVIOUS_ENABLE_PASSWORD`): tried once when `enable` refuses `enable_password`, so the enable password can be changed in one apply.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.

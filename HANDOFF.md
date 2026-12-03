@@ -61,6 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
+| igmp | `fastiron_igmp_snooping` per VLAN (`mode` passive/active, `version`); global `ip multicast` and other per-VLAN `multicast` lines not managed. Not yet run through the provider on hardware |
 | snmp | `fastiron_snmp_community` (`community` sensitive, `access`), one per community, random id, no import; the switch masks communities, so Read only checks some line with that access remains. Community redacted from logs and errors. Verified on icx00 |
 | ntp | `fastiron_ntp` singleton (`timezone`, `summer_time`, `servers`); other lines of the `ntp` block left alone; an empty block is removed. Verified on icx00 |
 | enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. Provider setting `previous_enable_password` is tried once when `enable` refuses `enable_password`, so a change is one apply. Verified on icx00 |
@@ -73,7 +74,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-20. `igmp`.
 21. `release-prep`: README, examples, docs, `CHANGELOG.md` `v0.1.0`.
 
 Order and details, plus smaller additions (the switch's own IP, TFTP,
@@ -253,6 +253,22 @@ Each step ended with a clean plan. The first try failed in validation
 ("Value Conversion Error") because a set holding
 `[fastiron_lag.x.lag_id]` is known while its element is not; fixed for
 the LAG and port sets, with a test.
+
+IGMP snooping, on icx00's console in VLAN 25 (Media, which has the
+network's querier; owner's choice of VLAN; 2026-12-03; ended identical
+to the start): snooping is off everywhere (`show ip multicast vlan 25`:
+'global "ip multicast" or vlan "multicast" is not enabled'). Global
+`ip multicast active|passive|version|...` exists (not touched). In a VLAN,
+`multicast ?` offers active, passive, version, disable-igmp-snoop,
+fast-leave-v2, router-port, static-group, tracking and more.
+`multicast passive` prints as is; within a couple of minutes `show ip
+multicast vlan 25` showed router port e1/3/1 and querier 192.0.2.1
+(icx00 non-QR; no members on icx00's own ports, so 0 groups).
+`multicast version 3` prints as is (show: "cfg V3"); `no multicast
+version 3` removes it. `multicast active` replaced `multicast passive`
+(one line); icx00 stayed non-querier, the other querier's address being
+lower. `no multicast active` removed the mode but left `multicast
+version 3`, which then needed its own `no`.
 
 SNMP, on icx00's console (2026-12-03; ended identical to the start;
 throwaway community): `snmp-server ?` offers community, contact,

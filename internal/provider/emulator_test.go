@@ -208,6 +208,19 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		}
 		return emuJoinVLANs(rest, vlans), nil
 	}
+	if strings.HasPrefix(line, "multicast ") || strings.HasPrefix(line, "no multicast ") {
+		// Each line is added or removed as it is, as recorded on icx00.
+		vlans, rest := emuSplitVLANs(rc)
+		v := vlans[e.ctx]
+		if l, ok := strings.CutPrefix(line, "no "); ok {
+			v.other = slices.DeleteFunc(v.other, func(x string) bool { return x == l })
+		} else {
+			v.other = append(slices.DeleteFunc(v.other, func(x string) bool {
+				return strings.HasPrefix(line, "multicast version ") && strings.HasPrefix(x, "multicast version ")
+			}), line)
+		}
+		return emuJoinVLANs(rest, vlans), nil
+	}
 	if strings.HasPrefix(line, "spanning-tree") || strings.HasPrefix(line, "no spanning-tree") {
 		vlans, rest := emuSplitVLANs(rc)
 		v := vlans[e.ctx]

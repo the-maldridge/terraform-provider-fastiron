@@ -21,6 +21,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 	enpw := func(s string) error { _, err := ParseRunningConfigEnablePassword(s); return err }
 	ntp := func(s string) error { _, err := ParseRunningConfigNTP(s); return err }
 	snmp := func(s string) error { _, err := ParseRunningConfigSNMPCommunities(s); return err }
+	igmp := func(s string) error { _, err := ParseRunningConfigIGMP(s); return err }
 	usersHeader := "Username                                        Password                           Encrypt   Priv Status   Expire Time\n"
 
 	tests := map[string]struct {
@@ -42,6 +43,9 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		"lag header cut":         {lags, "lag up stat\nend\n", "lag up stat"},
 		"lag ports cut":          {lags, "lag up static id 5\n por\nend\n", "por"},
 		"vlan lag cut":           {vlans, "vlan 10 by port\n untagged ethe 1/1/4 lag\nend\n", "lag"},
+		"igmp mode cut":          {igmp, "vlan 25 by port\n multicast pass\nend\n", "multicast pass"},
+		"igmp version cut":       {igmp, "vlan 25 by port\n multicast version\nend\n", "multicast version"},
+		"igmp version bad":       {igmp, "vlan 25 by port\n multicast version 1\nend\n", "multicast version 1"},
 		"snmp access cut":        {snmp, "snmp-server community ..... r\nend\n", "snmp-server community ..... r"},
 		"snmp keyword cut":       {snmp, "snmp-server commun\nend\n", "snmp-server commun"},
 		"timezone cut":           {ntp, "clock timezone us Pac\nend\n", "clock timezone us Pac"},

@@ -272,6 +272,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 		NewEnablePasswordResource,
 		NewNTPResource,
 		NewSNMPCommunityResource,
+		NewIGMPSnoopingResource,
 	}
 }
 
