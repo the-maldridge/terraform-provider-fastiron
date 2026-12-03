@@ -176,3 +176,22 @@ func TestInterfaceResourceSTPFlags(t *testing.T) {
 		t.Fatalf("1/1/11 = %+v", got)
 	}
 }
+
+// icx00 refuses "no spanning-tree" while 802.1w is on; the provider
+// turns 802.1w off first.
+func TestSpanningTreeOffFromRSTP(t *testing.T) {
+	f := fixtureSwitch(t)
+	emulate(f)
+	ts := newTestServer(t, f)
+	ot := ts.resourceType("fastiron_spanning_tree")
+	ts.planApply("fastiron_spanning_tree", ts.null(ot), ts.object(ot, stpConfigVals(25, map[string]tftypes.Value{"protocol": tfString("802-1w")})))
+	f.config = nil
+	ts.planApply("fastiron_spanning_tree", ts.object(ot, stpState(25, true, "802-1w", 32768, nil)),
+		ts.object(ot, stpConfigVals(25, map[string]tftypes.Value{"enabled": tfBool(false)})))
+	if want := "vlan 25\nno spanning-tree 802-1w\nno spanning-tree\nexit"; strings.Join(f.config, "|") != want {
+		t.Fatalf("sent %q, want %q", f.config, want)
+	}
+	if !stpOf(t, f, 25).Disabled {
+		t.Fatal("spanning tree still on")
+	}
+}

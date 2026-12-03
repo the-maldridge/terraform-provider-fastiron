@@ -131,6 +131,11 @@ func BuildSTPConfig(current, desired STPConfig) string {
 	switch {
 	case desired.Disabled:
 		if !current.Disabled {
+			// icx00: "Error - cannot disable spanning-tree when IEEE
+			// 802-1w is enabled on vlan 4000."
+			if current.Protocol == STP8021W {
+				lines = append(lines, "no spanning-tree 802-1w")
+			}
 			lines = append(lines, "no spanning-tree")
 		}
 		return wrapVLAN(desired.VLAN, lines)

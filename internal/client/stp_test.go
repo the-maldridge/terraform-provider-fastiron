@@ -42,7 +42,9 @@ func TestBuildSTPConfig(t *testing.T) {
 	}{
 		"same": {def, def, ""},
 		"off":  {def, STPConfig{VLAN: 20, Disabled: true}, "vlan 20\nno spanning-tree\nexit"},
-		"on":   {STPConfig{VLAN: 20, Disabled: true, Protocol: STP8021D, Priority: 4096}, def, "vlan 20\nspanning-tree\nexit"},
+		"off from rstp": {STPConfig{VLAN: 20, Protocol: STP8021W, Priority: DefaultSTPPriority}, STPConfig{VLAN: 20, Disabled: true},
+			"vlan 20\nno spanning-tree 802-1w\nno spanning-tree\nexit"},
+		"on": {STPConfig{VLAN: 20, Disabled: true, Protocol: STP8021D, Priority: 4096}, def, "vlan 20\nspanning-tree\nexit"},
 		"rstp with priorities": {def, STPConfig{VLAN: 20, Protocol: STP8021W, Priority: 8192, PortPriorities: map[string]int{"1/1/11": 64}},
 			"vlan 20\nspanning-tree 802-1w\nspanning-tree 802-1w priority 8192\nspanning-tree 802-1w ethe 1/1/11 priority 64\nexit"},
 		"back to 802.1d resets": {STPConfig{VLAN: 20, Protocol: STP8021W, Priority: 8192, PortPriorities: map[string]int{"1/1/11": 64}},

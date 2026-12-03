@@ -158,6 +158,9 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 	if strings.HasPrefix(line, "spanning-tree") || strings.HasPrefix(line, "no spanning-tree") {
 		vlans, rest := emuSplitVLANs(rc)
 		v := vlans[e.ctx]
+		if line == "no spanning-tree" && slices.Contains(v.other, "spanning-tree 802-1w") {
+			return rc, fmt.Errorf("Error - cannot disable spanning-tree when IEEE 802-1w is enabled on vlan %d.", v.id)
+		}
 		v.other = emuSTP(v.other, line)
 		return emuJoinVLANs(rest, vlans), nil
 	}
