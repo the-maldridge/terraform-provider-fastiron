@@ -61,7 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
-| igmp | `fastiron_igmp_snooping` per VLAN (`mode` passive/active, `version`); global `ip multicast` and other per-VLAN `multicast` lines not managed. Not yet run through the provider on hardware |
+| igmp | `fastiron_igmp_snooping` per VLAN (`mode` passive/active, `version`); global `ip multicast` and other per-VLAN `multicast` lines not managed. Verified on icx00 |
 | snmp | `fastiron_snmp_community` (`community` sensitive, `access`), one per community, random id, no import; the switch masks communities, so Read only checks some line with that access remains. Community redacted from logs and errors. Verified on icx00 |
 | ntp | `fastiron_ntp` singleton (`timezone`, `summer_time`, `servers`); other lines of the `ntp` block left alone; an empty block is removed. Verified on icx00 |
 | enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. Provider setting `previous_enable_password` is tried once when `enable` refuses `enable_password`, so a change is one apply. Verified on icx00 |
@@ -268,7 +268,11 @@ multicast vlan 25` showed router port e1/3/1 and querier 192.0.2.1
 version 3` removes it. `multicast active` replaced `multicast passive`
 (one line); icx00 stayed non-querier, the other querier's address being
 lower. `no multicast active` removed the mode but left `multicast
-version 3`, which then needed its own `no`.
+version 3`, which then needed its own `no`. Through the provider over SSH in VLAN 25
+(ended identical to the start): create sent `multicast version 3` and
+`multicast passive`; changing to active with no version sent `no
+multicast version 3`, `no multicast passive`, `multicast active`;
+destroy sent `no multicast active`. Each with a clean plan.
 
 SNMP, on icx00's console (2026-12-03; ended identical to the start;
 throwaway community): `snmp-server ?` offers community, contact,
