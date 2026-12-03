@@ -61,7 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
-| data-interfaces | `fastiron_interfaces` data source: ports from `show interfaces brief` (mgmt1 left out), names, `enabled` and LAG membership from the running config; LAGs. Not yet run on hardware |
+| data-interfaces | `fastiron_interfaces` data source: ports from `show interfaces brief` (mgmt1 left out), names, `enabled` and LAG membership from the running config; LAGs. Verified on icx00 |
 | spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
@@ -254,6 +254,18 @@ Each step ended with a clean plan. The first try failed in validation
 ("Value Conversion Error") because a set holding
 `[fastiron_lag.x.lag_id]` is known while its element is not; fixed for
 the LAG and port sets, with a test.
+
+Interfaces data source, on icx00 (2026-12-02; ended identical to the
+start): `show interfaces brief` and `show interfaces brief wide` print
+the same columns; the name column is cut and padded, so names come from
+the running config. With 1/1/11 named and disabled and 1/1/9-10 in
+static LAG 20 (through the provider): 1/1/11's Link reads `Disable`,
+the Trunk column of the members reads `20`, the members show the LAG's
+MAC, and an extra row `lg20` follows the data ports (skipped). The data
+source read them all correctly. Data sources are read before resources
+change, so in one apply they show the switch from before it. Destroying
+the LAG left 1/1/9-10 disabled, as designed, with the warning; a
+`fastiron_interface` with defaults re-enabled them.
 
 Spanning tree, read-only and by hand on the console in a throwaway VLAN
 4000 holding only 1/1/11 (2026-12-02; ended identical to the start):
