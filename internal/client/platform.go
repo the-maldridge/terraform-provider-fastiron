@@ -66,15 +66,16 @@ var failures = []string{
 	"unable to configure",
 }
 
-// enablePasswordPrompt is what "enable" asks when it needs a password.
-// UNVERIFIED: the recorded switch has no enable password and answers
-// "No password has been assigned yet..." with a privileged prompt.
+// enablePasswordPrompt is what "enable" asks when it needs a password:
+// "Password:", recorded on icx00 with "enable super-user-password" set.
+// A wrong password answers "Error - incorrect password." (a failure
+// string). With no enable password, "enable" answers "No password has
+// been assigned yet..." and the prompt never shows.
 var enablePasswordPrompt = channel.Contains(`(?i)password:`)
 
 // platform describes FastIron as cmd/collect recorded it on an
 // ICX7150-C12-POE running 08.0.95rT211: a login lands at ">", "enable"
-// reaches "#", and "skip-page-display" turns the pager off. Only the
-// enable password prompt is a guess.
+// reaches "#", and "skip-page-display" turns the pager off.
 //
 // enablePassword answers the prompt "enable" shows when the switch is
 // set up to ask for one; it may be empty.

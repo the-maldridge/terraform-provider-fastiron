@@ -18,6 +18,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 	manager := func(s string) error { _, err := ParseRunningConfigManager(s); return err }
 	lags := func(s string) error { _, err := ParseRunningConfigLAGs(s); return err }
 	stp := func(s string) error { _, err := ParseRunningConfigSTP(s); return err }
+	enpw := func(s string) error { _, err := ParseRunningConfigEnablePassword(s); return err }
 	usersHeader := "Username                                        Password                           Encrypt   Priv Status   Expire Time\n"
 
 	tests := map[string]struct {
@@ -39,6 +40,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		"lag header cut":         {lags, "lag up stat\nend\n", "lag up stat"},
 		"lag ports cut":          {lags, "lag up static id 5\n por\nend\n", "por"},
 		"vlan lag cut":           {vlans, "vlan 10 by port\n untagged ethe 1/1/4 lag\nend\n", "lag"},
+		"enable password cut":    {enpw, "enable aaa console\nenable super-user-pass\nend\n", "enable super-user-pass"},
 		"stp priority cut":       {stp, "vlan 10 by port\n spanning-tree priority 40x\nend\n", "spanning-tree priority 40x"},
 		"stp keyword cut":        {stp, "vlan 10 by port\n spanning-tree 802-1\nend\n", "spanning-tree 802-1"},
 		"stp port cut":           {stp, "vlan 10 by port\n spanning-tree ethe 1/1/11 prio\nend\n", "spanning-tree ethe 1/1/11 prio"},

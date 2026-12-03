@@ -60,6 +60,12 @@ type testServer struct {
 
 func newTestServer(t *testing.T, f *fakeSwitch) *testServer {
 	t.Helper()
+	return newTestServerWith(t, f, nil)
+}
+
+// newTestServerWith is newTestServer with more provider settings.
+func newTestServerWith(t *testing.T, f *fakeSwitch, extra map[string]tftypes.Value) *testServer {
+	t.Helper()
 	ctx := context.Background()
 	server, err := providerserver.NewProtocol6WithError(&fastironProvider{version: "test", dial: f.dial})()
 	if err != nil {
@@ -70,14 +76,18 @@ func newTestServer(t *testing.T, f *fakeSwitch) *testServer {
 		t.Fatal(err)
 	}
 	ts := &testServer{t: t, server: server, schemas: schemas}
-	cfg := ts.object(schemas.Provider.ValueType(), map[string]tftypes.Value{
+	vals := map[string]tftypes.Value{
 		"host":     tftypes.NewValue(tftypes.String, "fake"),
 		"username": tftypes.NewValue(tftypes.String, "u"),
 		"password": tftypes.NewValue(tftypes.String, "p"),
 		// Close the session after each operation so tests do not leave
 		// idle timers running.
 		"session_idle_timeout": tftypes.NewValue(tftypes.String, "0s"),
-	})
+	}
+	for k, v := range extra {
+		vals[k] = v
+	}
+	cfg := ts.object(schemas.Provider.ValueType(), vals)
 	resp, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{Config: cfg})
 	if err != nil {
 		t.Fatal(err)

@@ -96,6 +96,11 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return emuManagementService(rc, line), nil
 	case strings.HasPrefix(line, "aaa "), strings.HasPrefix(line, "no aaa "), line == "enable aaa console", line == "no enable aaa console":
 		return emuAAA(rc, line), nil
+	case strings.HasPrefix(line, "enable super-user-password "):
+		// The switch prints only dots, as icx00 does.
+		return addRootLine(emuDropRoot(rc, "enable super-user-password "), "enable super-user-password ....."), nil
+	case line == "no enable super-user-password":
+		return emuDropRoot(rc, "enable super-user-password "), nil
 	case line == "exit":
 		e.ctx, e.iface, e.lag = 0, "", ""
 		return rc, nil
@@ -758,4 +763,15 @@ func emuSTP(other []string, line string) []string {
 		return kept
 	}
 	return append(kept, line)
+}
+
+// emuDropRoot removes the root lines that start with prefix.
+func emuDropRoot(rc, prefix string) string {
+	var kept []string
+	for _, l := range strings.SplitAfter(rc, "\n") {
+		if !strings.HasPrefix(l, prefix) {
+			kept = append(kept, l)
+		}
+	}
+	return strings.Join(kept, "")
 }

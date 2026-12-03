@@ -37,7 +37,7 @@ resource "fastiron_user" "ops" {
 
 ### Optional
 
-- `privilege` (Number) The privilege level: 0 read-write, 4 port-config, 5 read-only, 6 cloud-user, 7 no-syslog-read. Defaults to 0. Without an enable password (`enable super-user-password`), any user reaches privileged exec with `enable`, whatever its level.
+- `privilege` (Number) The privilege level: 0 read-write, 4 port-config, 5 read-only, 6 cloud-user, 7 no-syslog-read. Defaults to 0. Without an enable password (`enable super-user-password`, see `fastiron_enable_password`), any user reaches privileged exec with `enable`, whatever its level.
 
 ### Read-Only
 

@@ -61,6 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
+| enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. The provider's `enable_password` path verified on icx00. Not yet run through the provider on hardware |
 | data-interfaces | `fastiron_interfaces` data source: ports from `show interfaces brief` (mgmt1 left out), names, `enabled` and LAG membership from the running config; LAGs. Verified on icx00 |
 | spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
@@ -70,8 +71,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-17. `enable-password` (verify the provider's `enable_password` path
-    over the console first).
 18. `ntp`.
 19. `snmp`.
 20. `igmp`.
@@ -97,7 +96,7 @@ per resource; it models the refusals the owner reported).
 - Prompts are `SSH@icx00>` / `#` / `(config)#` / `(config-vlan-10)#` /
   `(config-if-e1000-1/1/1)#`; no trailing space. A login lands at `>`;
   `enable` needs no password on icx00 (`No password has been assigned
-  yet...`). `skip-page-display` turns the pager off.
+  yet...`); with one set it asks `Password:` (see enable password below). `skip-page-display` turns the pager off.
 - Failure strings: `Invalid input ->`, `Incomplete command.`, `Error -`,
   and `are already a member of VLAN` (reported by the owner; text:
   `Port(s) ethe 1/1/1  are already a member of VLAN 999`).
@@ -254,6 +253,20 @@ Each step ended with a clean plan. The first try failed in validation
 ("Value Conversion Error") because a set holding
 `[fastiron_lag.x.lag_id]` is known while its element is not; fixed for
 the LAG and port sets, with a test.
+
+Enable password, on icx00's console and over SSH (2026-12-02; ended
+identical to the start): `enable super-user-password ?` offers only
+"ASCII string"; `enable` also has `port-config-password`,
+`read-only-password` and `password-display md5-fmt` (not managed). With
+a throwaway password set, the running config prints `enable
+super-user-password .....` (the console echoes the password as it is
+typed). Over SSH as super, `enable` asks `Password:`; the client with no
+enable password failed in 2s with `Error - incorrect password.` and the
+right one reached `SSH@icx00#` (both recorded as replay fixtures, the
+secret as ""). `enable super-user-password 8 <openssl passwd -1 hash>`
+is accepted and replaces the old password (the old one is refused).
+`no enable super-user-password` takes no argument; afterwards `enable`
+says "No password has been assigned yet..." again.
 
 Interfaces data source, on icx00 (2026-12-02; ended identical to the
 start): `show interfaces brief` and `show interfaces brief wide` print
