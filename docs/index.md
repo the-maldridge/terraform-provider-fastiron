@@ -16,8 +16,27 @@ so the user you configure will need to be privileged. If the login
 lands in user exec (`>`), the provider runs `enable`, answering with
 `enable_password` when the switch asks. Rather than passing provider
 config in-line, you may also use `FASTIRON_HOST`, `FASTIRON_USERNAME`,
-`FASTIRON_PASSWORD` and `FASTIRON_ENABLE_PASSWORD`, which will be
-picked up from the environment.
+`FASTIRON_PASSWORD`, `FASTIRON_ENABLE_PASSWORD` and the other
+`FASTIRON_*` variables named below, which will be picked up from the
+environment.
+
+Changes are made to the running config. Set `save_config` to write
+it to flash (`write memory`) once Terraform's changes are done, or the
+changes are lost when the switch reboots.
+
+Every change is read back from the switch, and a change the switch did
+not make, or a line it refused, fails the apply. Settings a resource
+leaves out are held at the firmware default, and destroying a resource
+puts the default back.
+
+### Changing the enable password
+
+`fastiron_enable_password` sets the password `enable` asks for, and
+refuses a hash that the provider's own `enable_password` does not
+match. To change it, set `enable_password` to the new password,
+`previous_enable_password` to the one the switch has now, and the
+resource's `password_hash` to the new hash; apply; then remove
+`previous_enable_password`.
 
 The switch's SSH host key must already be trusted. It is checked
 against `~/.ssh/known_hosts`, or the file named by `FASTIRON_KNOWN_HOSTS`;
@@ -43,6 +62,12 @@ provider "fastiron" {
   host     = var.switch_host
   username = var.switch_user
   password = var.switch_pass
+
+  # Needed only when the switch has an enable password.
+  enable_password = var.switch_enable_pass
+
+  # Write the running config to flash once changes are done.
+  save_config = true
 }
 ```
 

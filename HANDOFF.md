@@ -61,6 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
+| release-prep | README, `CHANGELOG.md` `## v0.1.0` (the release workflow's notes), docs index (save_config, read-back, changing the enable password), provider example. Checked: gofmt -s, vet, `go mod tidy` clean, tests, `terraform fmt` and `terraform validate` of every example and the README's against a local build, `tfplugindocs validate`, CGO-free builds for linux/darwin amd64/arm64. Not tagged: the owner's decision |
 | igmp | `fastiron_igmp_snooping` per VLAN (`mode` passive/active, `version`); global `ip multicast` and other per-VLAN `multicast` lines not managed. Verified on icx00 |
 | snmp | `fastiron_snmp_community` (`community` sensitive, `access`), one per community, random id, no import; the switch masks communities, so Read only checks some line with that access remains. Community redacted from logs and errors. Verified on icx00 |
 | ntp | `fastiron_ntp` singleton (`timezone`, `summer_time`, `servers`); other lines of the `ntp` block left alone; an empty block is removed. Verified on icx00 |
@@ -72,24 +73,14 @@ route`).
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
 `tfplugindocs` on PATH; do not hand-edit `docs/`).
 
-## Next segments (see PLAN.md section 5)
+## Next segments
 
-21. `release-prep`: README, examples, docs, `CHANGELOG.md` `v0.1.0`.
-
-Order and details, plus smaller additions (the switch's own IP, TFTP,
-syslog) and the aoss resources not to port: PLAN.md section 5. These
-come from a comparison with terraform-provider-aoss (public on GitHub as
-the-maldridge/terraform-provider-aoss; not checked out on this machine).
-
-Each needs: a parser plus `Build*Config` in `internal/client/`, a
-resource following `resource_hostname.go` / `resource_vlan.go`, an
-example in `examples/resources/fastiron_<name>/`, tests against the
-fixture, a `halfread_test.go` case per running-config parser, `make
-docs`, a `CHANGELOG.md` line, and registration in `provider.go` and
-`TestProvider`. Test helpers: `apply_test.go` (`newTestServer`,
-`fixtureSwitch`, `icx00Without`), `emulator_test.go` (an emulated switch
-whose `emulate(f)` applies config lines to the running config; extend it
-per resource; it models the refusals the owner reported).
+None: every segment of PLAN.md section 5 is done. Releasing is the
+owner's call: push a `v0.1.0` tag and the release workflow builds,
+signs and publishes it with `CHANGELOG.md`'s `## v0.1.0` section as
+the notes (it needs the `GPG_PRIVATE_KEY` and `PASSPHRASE` secrets).
+Smaller additions listed in PLAN.md section 5 (the switch's own IP,
+TFTP, syslog) are not started.
 
 ## Things learned from the owner and the recordings
 
