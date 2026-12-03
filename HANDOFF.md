@@ -61,7 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
-| enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. The provider's `enable_password` path verified on icx00. Not yet run through the provider on hardware |
+| enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. Provider setting `previous_enable_password` is tried once when `enable` refuses `enable_password`, so a change is one apply. Verified on icx00 |
 | data-interfaces | `fastiron_interfaces` data source: ports from `show interfaces brief` (mgmt1 left out), names, `enabled` and LAG membership from the running config; LAGs. Verified on icx00 |
 | spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
@@ -266,7 +266,21 @@ right one reached `SSH@icx00#` (both recorded as replay fixtures, the
 secret as ""). `enable super-user-password 8 <openssl passwd -1 hash>`
 is accepted and replaces the old password (the old one is refused).
 `no enable super-user-password` takes no argument; afterwards `enable`
-says "No password has been assigned yet..." again.
+says "No password has been assigned yet..." again. Through the provider
+over SSH (ended identical to the start): with no provider
+`enable_password` the resource refused before sending anything; with it,
+create sent `enable super-user-password 8 <redacted>` and the next
+plan's new session got through `Password:`. **Found:** changing the
+password failed, because the refresh before the update logged in with
+the new password while the switch still had the old one (nothing
+changed). Fixed with `previous_enable_password`: `enable` is sent again
+on the same session with it (recorded, both the success and the
+"refused both" failure, as replay fixtures). The change then applied in
+one apply, the old password was refused afterwards, and plans were clean
+with and without the previous password set. Destroy sent `no enable
+super-user-password`; a provider still holding `enable_password` logs in
+fine afterwards (no prompt, so nothing is sent). Hashes and passwords
+appeared in no log or output.
 
 Interfaces data source, on icx00 (2026-12-02; ended identical to the
 start): `show interfaces brief` and `show interfaces brief wide` print

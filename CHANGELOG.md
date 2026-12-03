@@ -17,6 +17,7 @@
 - `fastiron_spanning_tree` resource: per-VLAN spanning tree (on/off, 802.1D or 802.1w, bridge and port priorities); `stp_root_protect`, `stp_bpdu_guard` and `stp_admin_edge_port` on `fastiron_interface`.
 - `fastiron_interfaces` data source: every data port (name, enabled, link, speed, duplex, STP state, PVID, MAC, LAG) and every LAG.
 - `fastiron_enable_password` resource: the super-user enable password, as an MD5-crypt hash; refuses a hash the provider's own `enable_password` does not match. The `enable_password` login path is now verified on hardware.
+- Provider setting `previous_enable_password` (`FASTIRON_PREVIOUS_ENABLE_PASSWORD`): tried once when `enable` refuses `enable_password`, so the enable password can be changed in one apply.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.
 - Fix: changing `fastiron_hostname`'s `hostname` failed with "Provider produced inconsistent result after apply" (the id kept its old value in the plan).
 - Fix: a session kept open for reuse was abandoned when Terraform stopped the provider; on the serial console that left the console logged in. The provider now logs out on exit.
