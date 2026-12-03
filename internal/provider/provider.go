@@ -256,6 +256,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 		NewUserResource,
 		NewManagerResource,
 		NewLAGResource,
+		NewSpanningTreeResource,
 	}
 }
 

@@ -61,6 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
+| spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Not yet run through the provider on hardware |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -68,7 +69,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-15. `spanning-tree` (switch-wide and per-port priority).
 16. `data-interfaces` (`fastiron_interfaces` data source).
 17. `enable-password` (verify the provider's `enable_password` path
     over the console first).
@@ -254,6 +254,25 @@ Each step ended with a clean plan. The first try failed in validation
 ("Value Conversion Error") because a set holding
 `[fastiron_lag.x.lag_id]` is known while its element is not; fixed for
 the LAG and port sets, with a test.
+
+Spanning tree, read-only and by hand on the console in a throwaway VLAN
+4000 holding only 1/1/11 (2026-12-02; ended identical to the start):
+icx00 runs 802.1D in every VLAN with no line in the running config
+(`show span`: an instance per VLAN; VLAN 1's root is upstream through
+1/3/1, icx00 is root of VLAN 10); 802.1w nowhere. `spanning-tree ?`
+globally offers `single` and `path-cost-method`. In a VLAN: `spanning-tree
+priority 4096` prints; `no spanning-tree` prints and `spanning-tree`
+removes it again, dropping the priority; `spanning-tree 802-1w` prints,
+with `spanning-tree 802-1w priority 8192` and `spanning-tree 802-1w ethe
+1/1/11 priority 64`; the plain `spanning-tree ethernet 1/1/11 priority
+64` prints nothing under 802.1w but prints `spanning-tree ethe 1/1/11
+priority 64` under 802.1D, and its `no` form removes it; `no
+spanning-tree 802-1w` returns to 802.1D and drops both priority lines.
+On an interface: `spanning-tree root-protect`, `stp-bpdu-guard`,
+`spanning-tree 802-1w admin-edge-port` each print and their `no` forms
+remove them. Owner's choice: a per-VLAN resource. Unverified: `no
+spanning-tree [802-1w] priority N`, and whether `spanning-tree 802-1w`
+keeps 802.1D priorities (the provider assumes it drops them).
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and

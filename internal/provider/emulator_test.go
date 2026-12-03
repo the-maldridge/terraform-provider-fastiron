@@ -155,6 +155,12 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		}
 		return emuJoinVLANs(rest, vlans), nil
 	}
+	if strings.HasPrefix(line, "spanning-tree") || strings.HasPrefix(line, "no spanning-tree") {
+		vlans, rest := emuSplitVLANs(rc)
+		v := vlans[e.ctx]
+		v.other = emuSTP(v.other, line)
+		return emuJoinVLANs(rest, vlans), nil
+	}
 	kw, list, ok := strings.Cut(line, " ethe")
 	if ok {
 		list = "ethe" + list
@@ -378,6 +384,12 @@ func emuInterface(rc, port, line string) string {
 		}
 	case line == "no dhcp snooping trust":
 		drop(func(l string) bool { return l == "dhcp snooping trust" })
+	case line == "spanning-tree root-protect", line == "stp-bpdu-guard", line == "spanning-tree 802-1w admin-edge-port":
+		if !slices.Contains(body, line) {
+			body = append(body, line)
+		}
+	case line == "no spanning-tree root-protect", line == "no stp-bpdu-guard", line == "no spanning-tree 802-1w admin-edge-port":
+		drop(func(l string) bool { return l == strings.TrimPrefix(line, "no ") })
 	default:
 		return rc
 	}
@@ -715,4 +727,32 @@ func emuRenderLAGs(rc string, lags map[string]client.LAGConfig) string {
 		return out[:i+1] + block + out[i+1:]
 	}
 	return addRootLine(out, strings.TrimSuffix(block, "\n"))
+}
+
+// emuSTP applies a spanning-tree line to the other lines of a VLAN
+// block, as recorded on icx00: "no spanning-tree" and "spanning-tree"
+// switch it off and on, "[no] spanning-tree 802-1w" switches protocol,
+// and both reset the priorities; priorities replace their own line.
+func emuSTP(other []string, line string) []string {
+	isSTP := func(l string) bool { return strings.HasPrefix(l, "spanning-tree") || l == "no spanning-tree" }
+	notSTP := slices.DeleteFunc(slices.Clone(other), isSTP)
+	switch line {
+	case "no spanning-tree":
+		return append(notSTP, "no spanning-tree")
+	case "spanning-tree", "no spanning-tree 802-1w":
+		return notSTP
+	case "spanning-tree 802-1w":
+		return append(notSTP, "spanning-tree 802-1w")
+	}
+	key := line
+	if i := strings.Index(line, " priority "); i >= 0 {
+		key = line[:i]
+	}
+	remove := strings.HasPrefix(key, "no ")
+	key = strings.TrimPrefix(key, "no ")
+	kept := slices.DeleteFunc(slices.Clone(other), func(l string) bool { return strings.HasPrefix(l, key+" priority ") })
+	if remove {
+		return kept
+	}
+	return append(kept, line)
 }

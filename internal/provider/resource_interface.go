@@ -37,6 +37,9 @@ type interfaceModel struct {
 	Enabled           types.Bool   `tfsdk:"enabled"`
 	DHCPSnoopingTrust types.Bool   `tfsdk:"dhcp_snooping_trust"`
 	Speed             types.String `tfsdk:"speed"`
+	STPRootProtect    types.Bool   `tfsdk:"stp_root_protect"`
+	STPBPDUGuard      types.Bool   `tfsdk:"stp_bpdu_guard"`
+	STPAdminEdgePort  types.Bool   `tfsdk:"stp_admin_edge_port"`
 }
 
 // NewInterfaceResource returns the fastiron_interface resource.
@@ -121,7 +124,22 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Default:     booldefault.StaticBool(false),
 				Description: "Whether DHCP snooping trusts the port (`dhcp snooping trust`), as an uplink towards the DHCP server should be. Defaults to false.",
 			},
+			"stp_root_protect": flagAttribute("Whether the port refuses to become a path to a new root bridge (`spanning-tree root-protect`), " +
+				"for ports facing switches that must never be root. Defaults to false."),
+			"stp_bpdu_guard": flagAttribute("Whether the port is disabled when it receives a spanning-tree BPDU (`stp-bpdu-guard`), " +
+				"for edge ports where no switch belongs. Defaults to false."),
+			"stp_admin_edge_port": flagAttribute("Whether the port is an 802.1w edge port that forwards at once (`spanning-tree 802-1w admin-edge-port`), " +
+				"for ports to hosts. It applies in VLANs running 802.1w. Defaults to false."),
 		},
+	}
+}
+
+func flagAttribute(desc string) schema.BoolAttribute {
+	return schema.BoolAttribute{
+		Optional:    true,
+		Computed:    true,
+		Default:     booldefault.StaticBool(false),
+		Description: desc,
 	}
 }
 
@@ -194,6 +212,9 @@ func desiredInterface(m *interfaceModel) (client.InterfaceConfig, error) {
 		Disabled:          !m.Enabled.ValueBool(),
 		DHCPSnoopingTrust: m.DHCPSnoopingTrust.ValueBool(),
 		Speed:             m.Speed.ValueString(),
+		STPRootProtect:    m.STPRootProtect.ValueBool(),
+		STPBPDUGuard:      m.STPBPDUGuard.ValueBool(),
+		STPAdminEdgePort:  m.STPAdminEdgePort.ValueBool(),
 	}, nil
 }
 
@@ -260,6 +281,9 @@ func (r *interfaceResource) Read(ctx context.Context, req resource.ReadRequest, 
 	m.Name = types.StringValue(got.Name)
 	m.Enabled = types.BoolValue(!got.Disabled)
 	m.DHCPSnoopingTrust = types.BoolValue(got.DHCPSnoopingTrust)
+	m.STPRootProtect = types.BoolValue(got.STPRootProtect)
+	m.STPBPDUGuard = types.BoolValue(got.STPBPDUGuard)
+	m.STPAdminEdgePort = types.BoolValue(got.STPAdminEdgePort)
 	m.Speed = types.StringNull()
 	if got.Speed != "" {
 		m.Speed = types.StringValue(got.Speed)

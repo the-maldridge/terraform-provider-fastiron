@@ -46,6 +46,9 @@ resource "fastiron_interface" "sfp_1g" {
 - `enabled` (Boolean) Whether the port is enabled; false is `disable`. Defaults to true.
 - `name` (String) The port name (`port-name`), 1 to 64 printable characters. Unset or empty means no name.
 - `speed` (String) Forces the port's speed and duplex (`speed-duplex`), such as `1000-full` to run an SFP+ port at 1G. One of `10-full`, `10-half`, `100-full`, `100-half`, `1000-full`, `1000-full-master`, `1000-full-slave`, `2500-full`, `2500-full-master`, `2500-full-slave`, `5g-full`, `5g-full-master`, `5g-full-slave`, `10g-full`, `10g-full-master`, `10g-full-slave`, `40g-full`, `100g-full`; the switch refuses a value the port cannot do. Unset means the port's default, which `speed-duplex` calls `auto` on copper ports and `optic` (set by the optic) on SFP+ ports.
+- `stp_admin_edge_port` (Boolean) Whether the port is an 802.1w edge port that forwards at once (`spanning-tree 802-1w admin-edge-port`), for ports to hosts. It applies in VLANs running 802.1w. Defaults to false.
+- `stp_bpdu_guard` (Boolean) Whether the port is disabled when it receives a spanning-tree BPDU (`stp-bpdu-guard`), for edge ports where no switch belongs. Defaults to false.
+- `stp_root_protect` (Boolean) Whether the port refuses to become a path to a new root bridge (`spanning-tree root-protect`), for ports facing switches that must never be root. Defaults to false.
 
 ### Read-Only
 

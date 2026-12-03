@@ -22,6 +22,13 @@ type InterfaceConfig struct {
 	// "" for the port's default: autonegotiation on copper ports,
 	// "optic-based" on SFP+ ports. Neither default prints a line.
 	Speed string
+	// STPRootProtect ("spanning-tree root-protect"), STPBPDUGuard
+	// ("stp-bpdu-guard") and STPAdminEdgePort ("spanning-tree 802-1w
+	// admin-edge-port") are the port's spanning-tree protections, as
+	// recorded on icx00.
+	STPRootProtect   bool
+	STPBPDUGuard     bool
+	STPAdminEdgePort bool
 }
 
 // Speeds are the forced values of "speed-duplex", as icx00 lists them
@@ -36,6 +43,12 @@ var Speeds = []string{
 	"10g-full", "10g-full-master", "10g-full-slave",
 	"40g-full", "100g-full",
 }
+
+const (
+	ifRootProtect = "spanning-tree root-protect"
+	ifBPDUGuard   = "stp-bpdu-guard"
+	ifAdminEdge   = "spanning-tree 802-1w admin-edge-port"
+)
 
 // ParseRunningConfigInterfaces parses the `interface ethernet <port>`
 // blocks of a "show running-config" output, keyed by canonical port. A
@@ -89,6 +102,15 @@ func ParseRunningConfigInterfaces(output string) (map[string]InterfaceConfig, er
 			cur.Speed = strings.TrimPrefix(trimmed, "speed-duplex ")
 		case strings.HasPrefix(trimmed, "speed-duplex"):
 			return nil, halfRead(line)
+		case trimmed == ifRootProtect:
+			cur.STPRootProtect = true
+		case trimmed == ifBPDUGuard:
+			cur.STPBPDUGuard = true
+		case trimmed == ifAdminEdge:
+			cur.STPAdminEdgePort = true
+		case strings.HasPrefix(ifRootProtect, trimmed), strings.HasPrefix(ifBPDUGuard, trimmed), strings.HasPrefix(ifAdminEdge, trimmed):
+			// Cut inside one of the protections.
+			return nil, halfRead(line)
 		}
 	}
 	flush()
@@ -127,6 +149,22 @@ func BuildInterfaceConfig(current, desired InterfaceConfig) string {
 			lines = append(lines, "dhcp snooping trust")
 		} else {
 			lines = append(lines, "no dhcp snooping trust")
+		}
+	}
+	for _, f := range []struct {
+		line      string
+		cur, want bool
+	}{
+		{ifRootProtect, current.STPRootProtect, desired.STPRootProtect},
+		{ifBPDUGuard, current.STPBPDUGuard, desired.STPBPDUGuard},
+		{ifAdminEdge, current.STPAdminEdgePort, desired.STPAdminEdgePort},
+	} {
+		switch {
+		case f.cur == f.want:
+		case f.want:
+			lines = append(lines, f.line)
+		default:
+			lines = append(lines, "no "+f.line)
 		}
 	}
 	if len(lines) == 0 {
