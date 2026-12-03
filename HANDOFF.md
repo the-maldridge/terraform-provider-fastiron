@@ -61,7 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
-| spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Not yet run through the provider on hardware |
+| spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Verified on icx00 |
 | management-vlan | `fastiron_management_vlan` (`vlan_id`); refuses a VLAN that does not exist; unmarks the old VLAN, then marks the new one; delete is `no management-vlan`, read back. Verified on icx00 over the console |
 
 `make fmt vet test` passes (without `make`: `gofmt -l internal`, `go vet ./...`, `go test ./...`). `make docs` regenerates `docs/` (needs
@@ -270,9 +270,17 @@ priority 64` under 802.1D, and its `no` form removes it; `no
 spanning-tree 802-1w` returns to 802.1D and drops both priority lines.
 On an interface: `spanning-tree root-protect`, `stp-bpdu-guard`,
 `spanning-tree 802-1w admin-edge-port` each print and their `no` forms
-remove them. Owner's choice: a per-VLAN resource. Unverified: `no
-spanning-tree [802-1w] priority N`, and whether `spanning-tree 802-1w`
-keeps 802.1D priorities (the provider assumes it drops them).
+remove them. Owner's choice: a per-VLAN resource. Through the provider
+over SSH, on the same throwaway VLAN 4000 (ended identical to the
+start): 802.1D priorities (show span: 1000 and port 40 hex); switching
+to 802.1w drops the 802.1D priority lines (the provider sends the
+802.1w ones again); `no spanning-tree 802-1w priority 4096` and `no
+spanning-tree 802-1w ethe 1/1/11 priority 64` remove them; the three
+interface flags on and off; destroy sends `spanning-tree`. **Refusal:**
+`no spanning-tree` while 802.1w is on answers "Error - cannot disable
+spanning-tree when IEEE 802-1w is enabled on vlan 4000." (caught; the
+provider now sends `no spanning-tree 802-1w` first). Each step ended
+with a clean plan.
 
 The `show users` fixture held the real hash of `super`; history was
 rewritten on 2026-12-02 to replace it with the scrubbed placeholder, and
