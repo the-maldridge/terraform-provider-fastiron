@@ -262,6 +262,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 
 func (p *fastironProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		NewInterfacesDataSource,
 		NewVersionDataSource,
 	}
 }

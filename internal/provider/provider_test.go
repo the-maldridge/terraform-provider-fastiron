@@ -42,7 +42,7 @@ func TestProvider(t *testing.T) {
 			t.Errorf("resource %s has no id attribute; state from SDKv2 releases would not decode", name)
 		}
 	}
-	for _, name := range []string{"fastiron_version"} {
+	for _, name := range []string{"fastiron_interfaces", "fastiron_version"} {
 		if _, ok := resp.DataSourceSchemas[name]; !ok {
 			t.Errorf("data source %s not registered", name)
 		}
