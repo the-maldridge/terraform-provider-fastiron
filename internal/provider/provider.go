@@ -30,6 +30,9 @@ type Config struct {
 	// EnablePassword is the enable password, when the switch asks for
 	// one; may be empty.
 	EnablePassword string
+	// PreviousEnablePassword is tried when "enable" refuses
+	// EnablePassword; may be empty.
+	PreviousEnablePassword string
 	// LegacySSH allows the old key exchanges, ssh-rsa host keys and CBC
 	// ciphers FastIron firmware needs.
 	LegacySSH bool
@@ -63,12 +66,13 @@ type fastironProvider struct {
 }
 
 type providerModel struct {
-	Host           types.String `tfsdk:"host"`
-	SerialDevice   types.String `tfsdk:"serial_device"`
-	SerialBaud     types.Int64  `tfsdk:"serial_baud"`
-	Username       types.String `tfsdk:"username"`
-	Password       types.String `tfsdk:"password"`
-	EnablePassword types.String `tfsdk:"enable_password"`
+	Host                   types.String `tfsdk:"host"`
+	SerialDevice           types.String `tfsdk:"serial_device"`
+	SerialBaud             types.Int64  `tfsdk:"serial_baud"`
+	Username               types.String `tfsdk:"username"`
+	Password               types.String `tfsdk:"password"`
+	EnablePassword         types.String `tfsdk:"enable_password"`
+	PreviousEnablePassword types.String `tfsdk:"previous_enable_password"`
 
 	SessionIdleTimeout types.String `tfsdk:"session_idle_timeout"`
 	SaveConfig         types.Bool   `tfsdk:"save_config"`
@@ -121,6 +125,13 @@ func (p *fastironProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 				Sensitive:   true,
 				Description: "The password \"enable\" asks for, when the login lands in user exec and the switch is set up to require one. May also be set with the FASTIRON_ENABLE_PASSWORD environment variable.",
 			},
+			"previous_enable_password": schema.StringAttribute{
+				Optional:  true,
+				Sensitive: true,
+				Description: "The enable password the switch has now, while `fastiron_enable_password` changes it to `enable_password`: " +
+					"tried once when \"enable\" refuses `enable_password`. Remove it after the apply. " +
+					"May also be set with the FASTIRON_PREVIOUS_ENABLE_PASSWORD environment variable.",
+			},
 			"session_idle_timeout": schema.StringAttribute{
 				Optional: true,
 				Description: "How long to keep the SSH session to the switch open with nothing to do, as a duration such as \"5s\" or \"1m\". " +
@@ -171,12 +182,13 @@ func (p *fastironProvider) Configure(ctx context.Context, req provider.Configure
 		return v.ValueString()
 	}
 	cfg := &Config{
-		Host:           value("host", m.Host, "FASTIRON_HOST"),
-		SerialDevice:   value("serial_device", m.SerialDevice, "FASTIRON_SERIAL_DEVICE"),
-		Username:       value("username", m.Username, "FASTIRON_USERNAME"),
-		Password:       value("password", m.Password, "FASTIRON_PASSWORD"),
-		EnablePassword: value("enable_password", m.EnablePassword, "FASTIRON_ENABLE_PASSWORD"),
-		dial:           p.dial,
+		Host:                   value("host", m.Host, "FASTIRON_HOST"),
+		SerialDevice:           value("serial_device", m.SerialDevice, "FASTIRON_SERIAL_DEVICE"),
+		Username:               value("username", m.Username, "FASTIRON_USERNAME"),
+		Password:               value("password", m.Password, "FASTIRON_PASSWORD"),
+		EnablePassword:         value("enable_password", m.EnablePassword, "FASTIRON_ENABLE_PASSWORD"),
+		PreviousEnablePassword: value("previous_enable_password", m.PreviousEnablePassword, "FASTIRON_PREVIOUS_ENABLE_PASSWORD"),
+		dial:                   p.dial,
 	}
 	cfg.LegacySSH = true
 	switch {

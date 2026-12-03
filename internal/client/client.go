@@ -57,6 +57,10 @@ type Config struct {
 	// EnablePassword answers the prompt "enable" shows, when a login
 	// lands in user exec and the switch asks for one.
 	EnablePassword string
+	// PreviousEnablePassword is tried once when "enable" refuses
+	// EnablePassword, so a session still opens while the provider
+	// changes the switch's enable password.
+	PreviousEnablePassword string
 	// Transport is TransportSSH (the default), TransportExec or
 	// TransportSerial.
 	Transport string
@@ -190,10 +194,10 @@ func (cl *Client) newline() string {
 
 // platform is the FastIron platform for this client's transport.
 func (cl *Client) platform() *bowden.Platform {
-	p := platform(cl.cfg.EnablePassword)
+	p := platform(cl.cfg.EnablePassword, cl.cfg.PreviousEnablePassword)
 	if cl.console() {
 		p.Newline = consoleNewline
-		p.OnOpen = consoleOnOpen(cl.cfg.Username, cl.cfg.Password)
+		p.OnOpen = consoleOnOpen(cl.cfg.Username, cl.cfg.Password, cl.cfg.PreviousEnablePassword)
 		p.OnClose = consoleOnClose
 	}
 	return p

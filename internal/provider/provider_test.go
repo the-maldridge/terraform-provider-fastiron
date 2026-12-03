@@ -138,15 +138,16 @@ func TestConfigureIdleTimeout(t *testing.T) {
 			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
 			typ := sresp.Schema.Type().TerraformType(ctx)
 			vals := map[string]tftypes.Value{
-				"host":                 tftypes.NewValue(tftypes.String, "h"),
-				"username":             tftypes.NewValue(tftypes.String, "u"),
-				"password":             tftypes.NewValue(tftypes.String, "p"),
-				"enable_password":      tftypes.NewValue(tftypes.String, nil),
-				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
-				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
-				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
-				"serial_device":        tftypes.NewValue(tftypes.String, nil),
-				"serial_baud":          tftypes.NewValue(tftypes.Number, nil),
+				"host":                     tftypes.NewValue(tftypes.String, "h"),
+				"username":                 tftypes.NewValue(tftypes.String, "u"),
+				"password":                 tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":          tftypes.NewValue(tftypes.String, nil),
+				"previous_enable_password": tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout":     tftypes.NewValue(tftypes.String, nil),
+				"save_config":              tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":               tftypes.NewValue(tftypes.Bool, nil),
+				"serial_device":            tftypes.NewValue(tftypes.String, nil),
+				"serial_baud":              tftypes.NewValue(tftypes.Number, nil),
 			}
 			if tc.config != nil {
 				vals["session_idle_timeout"] = tftypes.NewValue(tftypes.String, *tc.config)
@@ -197,15 +198,16 @@ func TestConfigureSaveConfig(t *testing.T) {
 				save = tftypes.NewValue(tftypes.Bool, *tc.config)
 			}
 			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
-				"serial_device":        tftypes.NewValue(tftypes.String, nil),
-				"serial_baud":          tftypes.NewValue(tftypes.Number, nil),
-				"host":                 tftypes.NewValue(tftypes.String, "h"),
-				"username":             tftypes.NewValue(tftypes.String, "u"),
-				"password":             tftypes.NewValue(tftypes.String, "p"),
-				"enable_password":      tftypes.NewValue(tftypes.String, nil),
-				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
-				"save_config":          save,
-				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
+				"serial_device":            tftypes.NewValue(tftypes.String, nil),
+				"serial_baud":              tftypes.NewValue(tftypes.Number, nil),
+				"host":                     tftypes.NewValue(tftypes.String, "h"),
+				"username":                 tftypes.NewValue(tftypes.String, "u"),
+				"password":                 tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":          tftypes.NewValue(tftypes.String, nil),
+				"previous_enable_password": tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout":     tftypes.NewValue(tftypes.String, nil),
+				"save_config":              save,
+				"legacy_ssh":               tftypes.NewValue(tftypes.Bool, nil),
 			})
 			var resp provider.ConfigureResponse
 			p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: raw}}, &resp)
@@ -251,15 +253,16 @@ func TestConfigureLegacySSH(t *testing.T) {
 				legacy = tftypes.NewValue(tftypes.Bool, *tc.config)
 			}
 			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
-				"serial_device":        tftypes.NewValue(tftypes.String, nil),
-				"serial_baud":          tftypes.NewValue(tftypes.Number, nil),
-				"host":                 tftypes.NewValue(tftypes.String, "h"),
-				"username":             tftypes.NewValue(tftypes.String, "u"),
-				"password":             tftypes.NewValue(tftypes.String, "p"),
-				"enable_password":      tftypes.NewValue(tftypes.String, nil),
-				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
-				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
-				"legacy_ssh":           legacy,
+				"serial_device":            tftypes.NewValue(tftypes.String, nil),
+				"serial_baud":              tftypes.NewValue(tftypes.Number, nil),
+				"host":                     tftypes.NewValue(tftypes.String, "h"),
+				"username":                 tftypes.NewValue(tftypes.String, "u"),
+				"password":                 tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":          tftypes.NewValue(tftypes.String, nil),
+				"previous_enable_password": tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout":     tftypes.NewValue(tftypes.String, nil),
+				"save_config":              tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":               legacy,
 			})
 			var resp provider.ConfigureResponse
 			p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: raw}}, &resp)
@@ -356,15 +359,16 @@ func TestConfigureSerial(t *testing.T) {
 				baud = tftypes.NewValue(tftypes.Number, tc.baud)
 			}
 			vals := map[string]tftypes.Value{
-				"host":                 tftypes.NewValue(tftypes.String, nil),
-				"serial_device":        tftypes.NewValue(tftypes.String, "/dev/ttyUSB0"),
-				"serial_baud":          baud,
-				"username":             tftypes.NewValue(tftypes.String, "u"),
-				"password":             tftypes.NewValue(tftypes.String, "p"),
-				"enable_password":      tftypes.NewValue(tftypes.String, nil),
-				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
-				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
-				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
+				"host":                     tftypes.NewValue(tftypes.String, nil),
+				"serial_device":            tftypes.NewValue(tftypes.String, "/dev/ttyUSB0"),
+				"serial_baud":              baud,
+				"username":                 tftypes.NewValue(tftypes.String, "u"),
+				"password":                 tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":          tftypes.NewValue(tftypes.String, nil),
+				"previous_enable_password": tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout":     tftypes.NewValue(tftypes.String, nil),
+				"save_config":              tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":               tftypes.NewValue(tftypes.Bool, nil),
 			}
 			req := provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: tftypes.NewValue(typ, vals)}}
 			var resp provider.ConfigureResponse

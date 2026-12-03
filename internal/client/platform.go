@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/the-maldridge/bowden"
@@ -79,7 +80,7 @@ var enablePasswordPrompt = channel.Contains(`(?i)password:`)
 //
 // enablePassword answers the prompt "enable" shows when the switch is
 // set up to ask for one; it may be empty.
-func platform(enablePassword string) *bowden.Platform {
+func platform(enablePassword, previous string) *bowden.Platform {
 	return &bowden.Platform{
 		Name: "ruckus_fastiron",
 		Modes: []bowden.Mode{
@@ -104,25 +105,34 @@ func platform(enablePassword string) *bowden.Platform {
 		},
 		Failures:   failures,
 		Normalizer: term.VTLines,
-		OnOpen:     onOpen,
+		OnOpen:     onOpen(previous),
 		OnClose:    onClose,
 	}
 }
 
 // onOpen finds the first prompt, gets to privileged exec and turns the
 // pager off.
-func onOpen(ctx context.Context, s *bowden.Session) error {
-	if _, err := s.WaitPrompt(ctx); err != nil {
-		return fmt.Errorf("waiting for the first prompt: %w", err)
+func onOpen(previous string) func(context.Context, *bowden.Session) error {
+	return func(ctx context.Context, s *bowden.Session) error {
+		if _, err := s.WaitPrompt(ctx); err != nil {
+			return fmt.Errorf("waiting for the first prompt: %w", err)
+		}
+		return settle(ctx, s, previous, "\n")
 	}
-	return settle(ctx, s)
 }
 
 // settle takes a session whose mode is known to privileged exec and
-// turns the pager off.
-func settle(ctx context.Context, s *bowden.Session) error {
+// turns the pager off. When "enable" refuses the enable password and a
+// previous one is given, it tries that once: while the provider changes
+// the switch's password, the switch still has the old one.
+func settle(ctx context.Context, s *bowden.Session, previous, newline string) error {
 	if err := s.Enter(ctx, ModePrivileged); err != nil {
-		return err
+		if previous == "" || s.Err() != nil || s.Mode() != ModeUser || !strings.Contains(err.Error(), "incorrect password") {
+			return err
+		}
+		if err := enableWith(ctx, s, previous, newline); err != nil {
+			return fmt.Errorf("enable refused both the enable password and the previous one: %w", err)
+		}
 	}
 	// A "--More--" stop would hold every later command hostage.
 	if _, err := s.Send(ctx, ModePrivileged, "skip-page-display"); err != nil {
@@ -180,7 +190,7 @@ const consoleLoginAttempts = 1
 // interface context). It presses Enter, answers what it is asked, and
 // then probes the prompt so the session knows its mode, before going on
 // as onOpen does over SSH.
-func consoleOnOpen(username, password string) func(context.Context, *bowden.Session) error {
+func consoleOnOpen(username, password, previous string) func(context.Context, *bowden.Session) error {
 	anyPrompt := channel.PromptFunc(func(line string) bool {
 		for _, re := range []*regexp.Regexp{userPrompt, privilegedPrompt, configPrompt} {
 			if m := re.FindStringIndex(line); m != nil && m[0] == 0 && m[1] == len(line) {
@@ -224,7 +234,7 @@ func consoleOnOpen(username, password string) func(context.Context, *bowden.Sess
 		if _, err := s.Probe(ctx); err != nil {
 			return fmt.Errorf("reading the console prompt: %w", err)
 		}
-		return settle(ctx, s)
+		return settle(ctx, s, previous, consoleNewline)
 	}
 }
 
@@ -241,5 +251,28 @@ func consoleOnClose(ctx context.Context, s *bowden.Session) error {
 		return err
 	}
 	_, _ = s.Channel().Expect(ctx, consolePressEnter)
+	return nil
+}
+
+// enableWith sends "enable" from user exec and answers the password
+// prompt with password.
+func enableWith(ctx context.Context, s *bowden.Session, password, newline string) error {
+	ch := s.Channel()
+	if err := ch.Write(ctx, []byte("enable"+newline)); err != nil {
+		return err
+	}
+	if _, err := ch.Expect(ctx, enablePasswordPrompt); err != nil {
+		return err
+	}
+	if err := ch.WriteSecret(ctx, []byte(password+newline)); err != nil {
+		return err
+	}
+	r, err := s.WaitPrompt(ctx)
+	if err != nil {
+		return err
+	}
+	if s.Mode() != ModePrivileged {
+		return fmt.Errorf("enable answered %q", strings.TrimSpace(r.Output))
+	}
 	return nil
 }

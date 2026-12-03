@@ -58,15 +58,16 @@ type switchClient interface {
 // session runs on the console instead.
 func dialSwitch(ctx context.Context, cfg *Config) (switchClient, error) {
 	cl, err := client.New(client.Config{
-		Host:           cfg.Host,
-		Username:       cfg.Username,
-		Password:       cfg.Password,
-		EnablePassword: cfg.EnablePassword,
-		Legacy:         cfg.LegacySSH,
-		KnownHosts:     os.Getenv("FASTIRON_KNOWN_HOSTS"),
-		SerialDevice:   cfg.SerialDevice,
-		Baud:           cfg.SerialBaud,
-		Transport:      transport(cfg),
+		Host:                   cfg.Host,
+		Username:               cfg.Username,
+		Password:               cfg.Password,
+		EnablePassword:         cfg.EnablePassword,
+		PreviousEnablePassword: cfg.PreviousEnablePassword,
+		Legacy:                 cfg.LegacySSH,
+		KnownHosts:             os.Getenv("FASTIRON_KNOWN_HOSTS"),
+		SerialDevice:           cfg.SerialDevice,
+		Baud:                   cfg.SerialBaud,
+		Transport:              transport(cfg),
 	})
 	if err != nil {
 		return nil, err

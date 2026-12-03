@@ -49,7 +49,8 @@ func (r *enablePasswordResource) Schema(_ context.Context, _ resource.SchemaRequ
 			"It is a singleton; destroying it removes the password (`no enable super-user-password`).\n\n" +
 			"**The provider needs this password too** whenever its login lands in user exec (`>`): " +
 			"set the provider's `enable_password` (or `FASTIRON_ENABLE_PASSWORD`) to the password first. " +
-			"The provider refuses to set a hash its own `enable_password` does not match, so it cannot lock itself out.\n\n" +
+			"The provider refuses to set a hash its own `enable_password` does not match, so it cannot lock itself out. " +
+			"To change the password, set `enable_password` to the new one and the provider's `previous_enable_password` to the old one for that apply.\n\n" +
 			"The switch prints only `.....` for the password, so the provider can tell whether one is set but not which: " +
 			"a password changed or removed by hand is noticed only when it is removed.",
 		Attributes: map[string]schema.Attribute{

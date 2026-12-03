@@ -4,7 +4,7 @@ page_title: "fastiron_enable_password Resource - terraform-provider-fastiron"
 subcategory: ""
 description: |-
   Sets the super-user enable password (enable super-user-password), the password enable asks for. Without one, any user reaches privileged exec with enable, whatever the privilege of fastiron_user. It is a singleton; destroying it removes the password (no enable super-user-password).
-  The provider needs this password too whenever its login lands in user exec (>): set the provider's enable_password (or FASTIRON_ENABLE_PASSWORD) to the password first. The provider refuses to set a hash its own enable_password does not match, so it cannot lock itself out.
+  The provider needs this password too whenever its login lands in user exec (>): set the provider's enable_password (or FASTIRON_ENABLE_PASSWORD) to the password first. The provider refuses to set a hash its own enable_password does not match, so it cannot lock itself out. To change the password, set enable_password to the new one and the provider's previous_enable_password to the old one for that apply.
   The switch prints only ..... for the password, so the provider can tell whether one is set but not which: a password changed or removed by hand is noticed only when it is removed.
 ---
 
@@ -12,7 +12,7 @@ description: |-
 
 Sets the super-user enable password (`enable super-user-password`), the password `enable` asks for. Without one, any user reaches privileged exec with `enable`, whatever the privilege of `fastiron_user`. It is a singleton; destroying it removes the password (`no enable super-user-password`).
 
-**The provider needs this password too** whenever its login lands in user exec (`>`): set the provider's `enable_password` (or `FASTIRON_ENABLE_PASSWORD`) to the password first. The provider refuses to set a hash its own `enable_password` does not match, so it cannot lock itself out.
+**The provider needs this password too** whenever its login lands in user exec (`>`): set the provider's `enable_password` (or `FASTIRON_ENABLE_PASSWORD`) to the password first. The provider refuses to set a hash its own `enable_password` does not match, so it cannot lock itself out. To change the password, set `enable_password` to the new one and the provider's `previous_enable_password` to the old one for that apply.
 
 The switch prints only `.....` for the password, so the provider can tell whether one is set but not which: a password changed or removed by hand is noticed only when it is removed.
 
