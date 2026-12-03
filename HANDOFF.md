@@ -61,7 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
-| ntp | `fastiron_ntp` singleton (`timezone`, `summer_time`, `servers`); other lines of the `ntp` block left alone; an empty block is removed. Not yet run through the provider on hardware |
+| ntp | `fastiron_ntp` singleton (`timezone`, `summer_time`, `servers`); other lines of the `ntp` block left alone; an empty block is removed. Verified on icx00 |
 | enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. Provider setting `previous_enable_password` is tried once when `enable` refuses `enable_password`, so a change is one apply. Verified on icx00 |
 | data-interfaces | `fastiron_interfaces` data source: ports from `show interfaces brief` (mgmt1 left out), names, `enabled` and LAG membership from the running config; LAGs. Verified on icx00 |
 | spanning-tree | `fastiron_spanning_tree` per VLAN (`enabled`, `protocol`, `priority`, `port_priorities`) and three STP flags on `fastiron_interface`. `spanning-tree single` not supported. Verified on icx00 |
@@ -271,6 +271,15 @@ minpoll version` options; it prints ` server 172.16.34.1` in the block;
 ntp status`: server and client mode on by default, master off. The
 gateway 172.16.34.1 answered (stratum 3) but in a minute the switch did
 not sync (offset 21474836, unsynchronized; the clock reads Jan 2025).
+Through the provider over SSH (ended identical to the start): create
+sent the two clock lines and `ntp` / `server 172.16.34.1` / `exit`;
+changing to `gmt gmt-08` and adding `pool.ntp.org` sent one timezone
+line and one server (the name stays a name in the config; `show ntp
+associations` shows the resolved address); destroy sent `clock timezone
+gmt gmt+00`, `no clock summer-time`, both `no server` lines and `no
+ntp`. Each with a clean plan. With the servers set the clock stepped
+from January 2025 to the real time (Dec 2026) and kept it after the
+destroy.
 
 Enable password, on icx00's console and over SSH (2026-12-02; ended
 identical to the start): `enable super-user-password ?` offers only

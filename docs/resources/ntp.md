@@ -3,12 +3,12 @@
 page_title: "fastiron_ntp Resource - terraform-provider-fastiron"
 subcategory: ""
 description: |-
-  Manages the switch's time: its timezone (clock timezone), summer time (clock summer-time) and the servers of the ntp block. It is a singleton: settings left out are held at the firmware default, and destroying the resource puts them back (GMT, no summer time, no servers). Other lines of the ntp block (authentication, peers, disable serve) are left alone. The switch serves NTP to clients by default once the block exists. FastIron may not step a clock that is far off; if show ntp associations never shows a *, set the clock once with clock set.
+  Manages the switch's time: its timezone (clock timezone), summer time (clock summer-time) and the servers of the ntp block. It is a singleton: settings left out are held at the firmware default, and destroying the resource puts them back (GMT, no summer time, no servers). Other lines of the ntp block (authentication, peers, disable serve) are left alone. The switch serves NTP to clients by default once the block exists.
 ---
 
 # fastiron_ntp (Resource)
 
-Manages the switch's time: its timezone (`clock timezone`), summer time (`clock summer-time`) and the servers of the `ntp` block. It is a singleton: settings left out are held at the firmware default, and destroying the resource puts them back (GMT, no summer time, no servers). Other lines of the `ntp` block (authentication, peers, `disable serve`) are left alone. The switch serves NTP to clients by default once the block exists. FastIron may not step a clock that is far off; if `show ntp associations` never shows a `*`, set the clock once with `clock set`.
+Manages the switch's time: its timezone (`clock timezone`), summer time (`clock summer-time`) and the servers of the `ntp` block. It is a singleton: settings left out are held at the firmware default, and destroying the resource puts them back (GMT, no summer time, no servers). Other lines of the `ntp` block (authentication, peers, `disable serve`) are left alone. The switch serves NTP to clients by default once the block exists.
 
 ## Example Usage
 
