@@ -260,10 +260,15 @@ func (s *session) SendConfig(ctx context.Context, input string) error {
 // optional encryption level before it ("password 8 $1$...").
 var passwordArg = regexp.MustCompile(`(?m)\b(password\s+(?:\d+\s+)?)\S+`)
 
+// communityArg matches the community string of an SNMP community line.
+var communityArg = regexp.MustCompile(`(?m)\b(snmp-server\s+community\s+)\S+`)
+
 // redactConfig returns config input fit for a log: password arguments,
 // hashed or not, are replaced, including those of commands ending in
-// "-password" ("enable super-user-password").
+// "-password" ("enable super-user-password"), and SNMP community
+// strings.
 func redactConfig(input string) string {
+	input = communityArg.ReplaceAllString(input, "${1}<redacted>")
 	return passwordArg.ReplaceAllString(input, "${1}<redacted>")
 }
 

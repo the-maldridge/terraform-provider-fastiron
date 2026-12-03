@@ -61,6 +61,7 @@ route`).
 | user | `fastiron_user` (`name`, sensitive `password_hash`, `privilege`), read from `show users`; refuses to remove the provider's own user. Verified on icx00 |
 | manager | `fastiron_manager` (`enabled`, `registrar`, `registrar_host`, `port_list`), singleton; port list changes are wrapped in `manager disable`. Other `manager` lines not managed. Verified on icx00 |
 | lag | `fastiron_lag` (`name`, `type`, `lag_id`, `ports`) and `fastiron_vlan`'s `tagged_lags`/`untagged_lags`; ports leaving a LAG stay disabled (warned). Verified on icx00 |
+| snmp | `fastiron_snmp_community` (`community` sensitive, `access`), one per community, random id, no import; the switch masks communities, so Read only checks some line with that access remains. Community redacted from logs and errors. Not yet run through the provider on hardware |
 | ntp | `fastiron_ntp` singleton (`timezone`, `summer_time`, `servers`); other lines of the `ntp` block left alone; an empty block is removed. Verified on icx00 |
 | enable-password | `fastiron_enable_password` (`password_hash`, MD5-crypt), singleton; refuses a hash the provider's own `enable_password` does not match (md5-crypt checked locally). The switch prints only `.....`, so only presence is read. Provider setting `previous_enable_password` is tried once when `enable` refuses `enable_password`, so a change is one apply. Verified on icx00 |
 | data-interfaces | `fastiron_interfaces` data source: ports from `show interfaces brief` (mgmt1 left out), names, `enabled` and LAG membership from the running config; LAGs. Verified on icx00 |
@@ -72,7 +73,6 @@ route`).
 
 ## Next segments (see PLAN.md section 5)
 
-19. `snmp`.
 20. `igmp`.
 21. `release-prep`: README, examples, docs, `CHANGELOG.md` `v0.1.0`.
 
@@ -253,6 +253,18 @@ Each step ended with a clean plan. The first try failed in validation
 ("Value Conversion Error") because a set holding
 `[fastiron_lag.x.lag_id]` is known while its element is not; fixed for
 the LAG and port sets, with a test.
+
+SNMP, on icx00's console (2026-12-03; ended identical to the start;
+throwaway community): `snmp-server ?` offers community, contact,
+location, host, user, view, group, enable (traps) and more; `show snmp
+server` says Status Enabled with no community, contact or location.
+`snmp-server community C ro` prints `snmp-server community ..... ro`,
+and `show snmp server` shows `Community(ro): .....`: masked like the
+enable password. The same string with `rw` adds a second line
+(`..... rw`) rather than replacing it. `no snmp-server community C ?`
+asks for ro|rw; `no ... rw` then `no ... ro` removed each line. Owner's
+choice: one resource per community, read by presence only (not
+`enable password-display`).
 
 NTP and clock, on icx00's console (2026-12-02; ended identical to the
 start): `clock timezone ?` offers regions `us` (alaska ... samoa),

@@ -28,6 +28,7 @@ import (
 // and is refused while another VLAN has the mark ("ERROR: MANAGEMENT
 // VLAN has been configured as 10"), as recorded on icx00.
 func emulate(f *fakeSwitch, ignore ...string) {
+	clear(emuCommunities)
 	f.onConfigErr = func(input string) error {
 		rc := f.shows["show running-config"]
 		defer func() { f.shows["show running-config"] = rc }()
@@ -115,6 +116,25 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 			zone = strings.ToUpper(f[1])
 		}
 		return addRootLine(rc, "clock timezone "+f[0]+" "+zone), nil
+	case strings.HasPrefix(line, "snmp-server community "):
+		// Printed masked, as on icx00; the string is kept out of sight in
+		// emuCommunities so "no" can tell whether it exists.
+		f := strings.Fields(line)
+		key := f[2] + " " + f[3]
+		if !emuCommunities[key] {
+			emuCommunities[key] = true
+			rc = addRootLine(rc, "snmp-server community ..... "+f[3])
+		}
+		return rc, nil
+	case strings.HasPrefix(line, "no snmp-server community "):
+		f := strings.Fields(line)
+		key := f[3] + " " + f[4]
+		if !emuCommunities[key] {
+			// Not recorded on icx00: an assumed refusal.
+			return rc, fmt.Errorf("bowden: device rejected %q: Error - community not found", line)
+		}
+		delete(emuCommunities, key)
+		return strings.Replace(rc, "snmp-server community ..... "+f[4]+"\n", "", 1), nil
 	case line == "clock summer-time":
 		return addRootLine(emuDropRoot(rc, "clock summer-time"), line), nil
 	case line == "no clock summer-time":
@@ -811,3 +831,7 @@ func emuNTPServer(rc, line string) string {
 	}
 	return strings.Replace(rc, "\nntp\n", "\nntp\n "+line+"\n", 1)
 }
+
+// emuCommunities are the SNMP communities of the emulated switch, as
+// "NAME ro|rw". Tests using them must not run in parallel.
+var emuCommunities = map[string]bool{}

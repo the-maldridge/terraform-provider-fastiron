@@ -31,7 +31,7 @@ func TestProvider(t *testing.T) {
 			t.Errorf("schema error: %s: %s", d.Summary, d.Detail)
 		}
 	}
-	wantResources := []string{"fastiron_aaa", "fastiron_dhcp_snooping", "fastiron_enable_password", "fastiron_management_services", "fastiron_hostname", "fastiron_interface", "fastiron_lag", "fastiron_manager", "fastiron_management_vlan", "fastiron_ntp", "fastiron_spanning_tree", "fastiron_user", "fastiron_vlan"}
+	wantResources := []string{"fastiron_aaa", "fastiron_dhcp_snooping", "fastiron_enable_password", "fastiron_management_services", "fastiron_hostname", "fastiron_interface", "fastiron_lag", "fastiron_manager", "fastiron_management_vlan", "fastiron_ntp", "fastiron_snmp_community", "fastiron_spanning_tree", "fastiron_user", "fastiron_vlan"}
 	for _, name := range wantResources {
 		s, ok := resp.ResourceSchemas[name]
 		if !ok {
