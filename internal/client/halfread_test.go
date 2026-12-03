@@ -19,6 +19,7 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 	lags := func(s string) error { _, err := ParseRunningConfigLAGs(s); return err }
 	stp := func(s string) error { _, err := ParseRunningConfigSTP(s); return err }
 	enpw := func(s string) error { _, err := ParseRunningConfigEnablePassword(s); return err }
+	ntp := func(s string) error { _, err := ParseRunningConfigNTP(s); return err }
 	usersHeader := "Username                                        Password                           Encrypt   Priv Status   Expire Time\n"
 
 	tests := map[string]struct {
@@ -40,6 +41,10 @@ func TestParsersRejectHalfReadLines(t *testing.T) {
 		"lag header cut":         {lags, "lag up stat\nend\n", "lag up stat"},
 		"lag ports cut":          {lags, "lag up static id 5\n por\nend\n", "por"},
 		"vlan lag cut":           {vlans, "vlan 10 by port\n untagged ethe 1/1/4 lag\nend\n", "lag"},
+		"timezone cut":           {ntp, "clock timezone us Pac\nend\n", "clock timezone us Pac"},
+		"timezone zone missing":  {ntp, "clock timezone us\nend\n", "clock timezone us"},
+		"summer-time cut":        {ntp, "clock summer-ti\nend\n", "clock summer-ti"},
+		"ntp server cut":         {ntp, "ntp\n serv\nend\n", "serv"},
 		"enable password cut":    {enpw, "enable aaa console\nenable super-user-pass\nend\n", "enable super-user-pass"},
 		"stp priority cut":       {stp, "vlan 10 by port\n spanning-tree priority 40x\nend\n", "spanning-tree priority 40x"},
 		"stp keyword cut":        {stp, "vlan 10 by port\n spanning-tree 802-1\nend\n", "spanning-tree 802-1"},

@@ -16,6 +16,7 @@
 - `fastiron_lag` resource: link aggregation groups (static or LACP), and `tagged_lags`/`untagged_lags` on `fastiron_vlan`. A running config with LAG members in a VLAN no longer fails to parse.
 - `fastiron_spanning_tree` resource: per-VLAN spanning tree (on/off, 802.1D or 802.1w, bridge and port priorities); `stp_root_protect`, `stp_bpdu_guard` and `stp_admin_edge_port` on `fastiron_interface`.
 - `fastiron_interfaces` data source: every data port (name, enabled, link, speed, duplex, STP state, PVID, MAC, LAG) and every LAG.
+- `fastiron_ntp` resource: timezone (`clock timezone`), `clock summer-time` and the servers of the `ntp` block.
 - `fastiron_enable_password` resource: the super-user enable password, as an MD5-crypt hash; refuses a hash the provider's own `enable_password` does not match. The `enable_password` login path is now verified on hardware.
 - Provider setting `previous_enable_password` (`FASTIRON_PREVIOUS_ENABLE_PASSWORD`): tried once when `enable` refuses `enable_password`, so the enable password can be changed in one apply.
 - `ERROR:` (as in `ERROR: MANAGEMENT VLAN has been configured as 10`) counts as a refused command.

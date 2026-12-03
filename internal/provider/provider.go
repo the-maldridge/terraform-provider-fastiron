@@ -270,6 +270,7 @@ func (p *fastironProvider) Resources(context.Context) []func() resource.Resource
 		NewLAGResource,
 		NewSpanningTreeResource,
 		NewEnablePasswordResource,
+		NewNTPResource,
 	}
 }
 

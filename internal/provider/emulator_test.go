@@ -68,6 +68,8 @@ type emuVLANs struct {
 	iface string
 	// lag is the name of a "lag" context, or "".
 	lag string
+	// ntp is set in the "ntp" context.
+	ntp bool
 }
 
 // emuVLAN is a VLAN block of the emulated config.
@@ -101,8 +103,34 @@ func (e *emuVLANs) apply(rc, line string) (string, error) {
 		return addRootLine(emuDropRoot(rc, "enable super-user-password "), "enable super-user-password ....."), nil
 	case line == "no enable super-user-password":
 		return emuDropRoot(rc, "enable super-user-password "), nil
+	case strings.HasPrefix(line, "clock timezone "):
+		rc = emuDropRoot(rc, "clock timezone ")
+		if line == "clock timezone gmt gmt+00" {
+			return rc, nil
+		}
+		f := strings.Fields(strings.TrimPrefix(line, "clock timezone "))
+		// Printed in the switch's case: "us Pacific", "gmt GMT-08".
+		zone := strings.ToUpper(f[1][:1]) + f[1][1:]
+		if f[0] != "us" {
+			zone = strings.ToUpper(f[1])
+		}
+		return addRootLine(rc, "clock timezone "+f[0]+" "+zone), nil
+	case line == "clock summer-time":
+		return addRootLine(emuDropRoot(rc, "clock summer-time"), line), nil
+	case line == "no clock summer-time":
+		return emuDropRoot(rc, "clock summer-time"), nil
+	case line == "ntp":
+		e.ctx, e.iface, e.lag, e.ntp = 0, "", "", true
+		if !strings.Contains(rc, "\nntp\n") {
+			rc = addRootLine(rc, "ntp\n!")
+		}
+		return rc, nil
+	case line == "no ntp":
+		return strings.Replace(rc, "\nntp\n!\n", "\n", 1), nil
+	case e.ntp && line != "exit":
+		return emuNTPServer(rc, line), nil
 	case line == "exit":
-		e.ctx, e.iface, e.lag = 0, "", ""
+		e.ctx, e.iface, e.lag, e.ntp = 0, "", "", false
 		return rc, nil
 	case strings.HasPrefix(line, "lag "), strings.HasPrefix(line, "no lag "):
 		e.ctx, e.iface = 0, ""
@@ -774,4 +802,12 @@ func emuDropRoot(rc, prefix string) string {
 		}
 	}
 	return strings.Join(kept, "")
+}
+
+// emuNTPServer adds or removes a "server" line of the ntp block.
+func emuNTPServer(rc, line string) string {
+	if addr, ok := strings.CutPrefix(line, "no server "); ok {
+		return strings.Replace(rc, "\n server "+addr+"\n", "\n", 1)
+	}
+	return strings.Replace(rc, "\nntp\n", "\nntp\n "+line+"\n", 1)
 }
